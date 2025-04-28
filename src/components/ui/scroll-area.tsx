@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -45,4 +46,7 @@ const ScrollBar = React.forwardRef<
 ))
 ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName
 
+// Ensure ScrollArea is exported
 export { ScrollArea, ScrollBar }
+
+    

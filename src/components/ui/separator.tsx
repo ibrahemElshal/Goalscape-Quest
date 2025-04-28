@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -28,4 +29,7 @@ const Separator = React.forwardRef<
 )
 Separator.displayName = SeparatorPrimitive.Root.displayName
 
+// Ensure Separator is exported
 export { Separator }
+
+    
