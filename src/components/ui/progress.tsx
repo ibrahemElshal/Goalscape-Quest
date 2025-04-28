@@ -1,4 +1,4 @@
-"use client"
+'use client';
 
 import * as React from "react"
 import * as ProgressPrimitive from "@radix-ui/react-progress"
@@ -19,14 +19,15 @@ const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     className={cn(
-      "relative h-4 w-full overflow-hidden rounded-full bg-secondary",
+      "relative h-4 w-full overflow-hidden rounded-full bg-secondary", // Base styling for the root element
       className
     )}
     {...props}
   >
+    {/* Apply custom classes and styles directly to the Indicator */}
     <ProgressPrimitive.Indicator
-      className={cn("h-full w-full flex-1 bg-primary transition-all", indicatorClassName)} // Allow custom classes for indicator
-      style={{ transform: `translateX(-${100 - (value || 0)}%)`, ...indicatorStyle }} // Allow custom inline styles for indicator
+      className={cn("h-full w-full flex-1 bg-primary transition-all", indicatorClassName)} // Default indicator styles + custom classes
+      style={{ transform: `translateX(-${100 - (value || 0)}%)`, ...indicatorStyle }} // Default transform + custom inline styles
     />
   </ProgressPrimitive.Root>
 ))

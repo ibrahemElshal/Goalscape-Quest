@@ -16,14 +16,14 @@ const formatTime = (seconds: number): string => {
   return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
-// Helper function to interpolate color from red to green
-const interpolateColor = (progress: number): string => {
-    // Ensure progress is between 0 and 1
-    const p = Math.max(0, Math.min(1, progress));
-    // Red (hsl(0, 100%, 50%)) to Green (hsl(120, 100%, 50%))
+// Helper function to interpolate color from red to green based on elapsed time
+const interpolateColor = (progressRatio: number): string => {
+    // Ensure progressRatio is between 0 (start) and 1 (end)
+    const p = Math.max(0, Math.min(1, progressRatio));
+    // Hue goes from 0 (red) to 120 (green) as p goes 0 to 1
     const hue = p * 120;
     // Keep saturation and lightness constant for vibrant colors
-    const saturation = 100;
+    const saturation = 70; // Slightly reduced saturation for less harshness
     const lightness = 50;
     return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
@@ -33,7 +33,7 @@ export function Timer() {
   const [initialMinutes, setInitialMinutes] = useState<number>(25); // Default to 25 minutes
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
-  const [progress, setProgress] = useState<number>(100);
+  const [progress, setProgress] = useState<number>(100); // Represents percentage of time *remaining*
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
@@ -42,10 +42,27 @@ export function Timer() {
 
   // Load audio file - placed in public folder
   useEffect(() => {
-    audioRef.current = new Audio('/sounds/victory.mp3'); // Ensure you have this audio file
-     // Preload the audio
-    audioRef.current.preload = 'auto';
+    // Ensure this runs only on the client
+    if (typeof window !== 'undefined') {
+        // Try to create Audio object. Handle potential errors if Audio context isn't available.
+        try {
+            audioRef.current = new Audio('/sounds/victory.mp3'); // Ensure you have this audio file
+            audioRef.current.preload = 'auto'; // Preload the audio
+        } catch (error) {
+             console.error("Failed to initialize Audio:", error);
+             // Handle the error appropriately, e.g., disable sound playback features
+        }
+    }
   }, []);
+
+   // Reset timer function using useCallback to memoize
+   const resetTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    setIsActive(false);
+    setSecondsRemaining(initialMinutes * 60);
+    setProgress(100); // Reset progress to full
+  }, [initialMinutes]); // Dependency: initialMinutes
+
 
   // Timer logic
   useEffect(() => {
@@ -55,60 +72,65 @@ export function Timer() {
       }, 1000);
     } else if (secondsRemaining === 0 && isActive) {
        if (timerRef.current) clearInterval(timerRef.current);
-      setIsActive(false);
-       // Play victory sound
+       setIsActive(false);
+       // Play victory sound safely
        audioRef.current?.play().catch(error => console.error("Audio play failed:", error));
-      toast({
+       toast({
         title: "Time's up!",
         description: "Great focus session completed!",
       });
-      // Optionally reset the timer automatically or prompt user
-      // setSecondsRemaining(initialMinutes * 60); // Reset automatically example
+      // Reset the timer automatically after completion using the memoized function
+      resetTimer();
     } else {
+       // Clear interval if timer becomes inactive or seconds hit 0 (redundant check added for safety)
        if (timerRef.current) clearInterval(timerRef.current);
     }
 
+    // Cleanup function to clear interval when component unmounts or dependencies change
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isActive, secondsRemaining, initialMinutes, toast]);
+    // Added resetTimer to dependencies as it's used inside the effect for auto-reset
+  }, [isActive, secondsRemaining, toast, resetTimer]);
 
-  // Update progress bar
+  // Update progress bar value (percentage of time remaining)
   useEffect(() => {
     if (totalSeconds > 0) {
       const currentProgress = Math.max(0, (secondsRemaining / totalSeconds) * 100);
       setProgress(currentProgress);
     } else {
-        setProgress(100); // Default to 100 if totalSeconds is 0
+        setProgress(100); // Default to 100 if totalSeconds is 0 or invalid
     }
   }, [secondsRemaining, totalSeconds]);
 
 
   const toggleTimer = () => {
-    if (secondsRemaining <= 0) return; // Don't start if timer is already finished
+    if (totalSeconds <= 0) return; // Don't start if duration is invalid
+
+     // If timer is finished (secondsRemaining is 0) and not active, reset before starting
+    if (secondsRemaining <= 0 && !isActive) {
+       resetTimer(); // Reset first
+       // Use a tiny delay to ensure state update before setting active, prevents race condition
+       setTimeout(() => setIsActive(true), 10);
+       return;
+    }
+    // Otherwise, just toggle the active state
     setIsActive(!isActive);
   };
-
-  const resetTimer = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setIsActive(false);
-    setSecondsRemaining(initialMinutes * 60);
-     setProgress(100);
-  }, [initialMinutes]);
 
 
   const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newMinutes = parseInt(event.target.value, 10);
     if (!isNaN(newMinutes) && newMinutes > 0) {
       setInitialMinutes(newMinutes);
-       // Reset timer if it's not active when duration changes
+       // Reset timer's remaining seconds and progress ONLY if timer is NOT active
        if (!isActive) {
           setSecondsRemaining(newMinutes * 60);
-           setProgress(100);
+           setProgress(100); // Reset progress when duration changes and timer is paused/stopped
        }
     } else if (event.target.value === '') {
-        // Allow clearing the input, maybe default to 1 or keep previous value?
-        // Setting to a default of 1 minute if cleared.
+        // Handle empty input: maybe default to 1 or keep the previous valid value?
+        // Setting to a default of 1 minute if cleared. Adjust as needed.
         setInitialMinutes(1);
         if (!isActive) {
            setSecondsRemaining(60);
@@ -117,34 +139,33 @@ export function Timer() {
     }
   };
 
- // Dynamic color for the progress bar indicator
-  const progressBarColor = interpolateColor(1 - (secondsRemaining / totalSeconds)); // Progress from 0 to 1
+  // Calculate the ratio of time elapsed (0 at start, 1 at end)
+  const timeElapsedRatio = totalSeconds > 0 ? Math.max(0, Math.min(1, 1 - (secondsRemaining / totalSeconds))) : 0;
+  // Interpolate color based on time elapsed ratio (0 -> red, 1 -> green)
+  const progressBarColor = interpolateColor(timeElapsedRatio);
 
 
   return (
     <div className="flex flex-col items-center space-y-4">
-      <div className="text-6xl font-mono font-semibold text-foreground">
+      <div className="text-6xl font-mono font-semibold text-foreground tabular-nums">
         {formatTime(secondsRemaining)}
       </div>
       <div className="w-full max-w-md">
+          {/* Pass the dynamic color via indicatorStyle */}
+          {/* The Progress component's indicator already has transition-all */}
           <Progress
-            value={progress}
-            className="h-4 w-full bg-secondary rounded-full overflow-hidden" // Ensure overflow hidden for inner bar style
-           >
-             {/* Apply dynamic style directly to the Indicator if possible, or wrap */}
-            <div
-                className="h-full bg-primary transition-all duration-1000 ease-linear" // Use transition for smooth color change
-                style={{
-                width: `${progress}%`,
-                backgroundColor: progressBarColor, // Apply dynamic color
-                }}
-            />
-          </Progress>
+            value={progress} // This controls the width (time remaining)
+            className="h-4 w-full bg-secondary rounded-full overflow-hidden"
+            // Apply the calculated color to the indicator's background
+            indicatorStyle={{ backgroundColor: progressBarColor }}
+           />
        </div>
       <div className="flex space-x-3">
-        <Button onClick={toggleTimer} variant="default" size="lg" disabled={totalSeconds <= 0}>
-          {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-          <span className="ml-2">{isActive ? 'Pause' : 'Start'}</span>
+        <Button onClick={toggleTimer} variant="default" size="lg" disabled={initialMinutes <= 0}>
+           {/* Icon logic: Show Pause if active, otherwise show Play */}
+           {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+           {/* Text logic: Show Pause if active. If inactive, show Start (even if time is 0, reset handles this) */}
+           <span className="ml-2">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
         <Button onClick={resetTimer} variant="outline" size="lg">
           <RotateCcw className="h-6 w-6" />
@@ -152,12 +173,12 @@ export function Timer() {
         </Button>
          <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-12 w-12"> {/* Adjusted size */}
+            <Button variant="ghost" size="icon" className="h-12 w-12"> {/* Match height of other buttons */}
               <Settings className="h-6 w-6" />
                <span className="sr-only">Timer Settings</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-48 p-4">
+          <PopoverContent className="w-48 p-4"> {/* Adjusted width */}
             <div className="grid gap-4">
               <div className="space-y-2">
                 <h4 className="font-medium leading-none">Timer Settings</h4>
@@ -170,10 +191,10 @@ export function Timer() {
                 <Input
                   id="timer-minutes"
                   type="number"
-                  min="1"
+                  min="1" // Minimum 1 minute
                   value={initialMinutes}
                   onChange={handleTimeChange}
-                  className="h-8"
+                  className="h-8" // Standard input height
                   disabled={isActive} // Disable changing time while timer is running
                 />
               </div>
@@ -181,20 +202,6 @@ export function Timer() {
           </PopoverContent>
         </Popover>
       </div>
-       {/* Hidden audio element */}
-       {/* <audio ref={audioRef} src="/sounds/victory.mp3" preload="auto"></audio> */}
     </div>
   );
 }
-
-// Ensure the Progress component internally uses the value and potentially allows styling the indicator directly.
-// If not, the wrapper div approach is necessary as shown above.
-// Need to adjust the Progress component UI or usage if it doesn't support direct indicator styling.
-
-// The style for the Progress component's indicator might need adjustment
-// based on how `shadcn/ui` Progress is implemented. The above code assumes
-// we can style an inner element representing the progress fill. If the
-// component uses `ProgressPrimitive.Indicator`'s `style` prop, that would be cleaner:
-// <ProgressPrimitive.Indicator style={{ transform: `translateX(...)`, backgroundColor: progressBarColor }} />
-// However, the default shadcn/ui Progress doesn't expose this directly in the typical usage.
-// The wrapper div approach simulates styling the indicator.
