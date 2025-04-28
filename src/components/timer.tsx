@@ -4,10 +4,21 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { buttonVariants } from '@/components/ui/button'; // Ensure buttonVariants is imported
 
 // Helper function to format time (MM:SS)
 const formatTime = (seconds: number): string => {
@@ -28,12 +39,15 @@ const interpolateColor = (progressRatio: number): string => {
     return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
 
+const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 
 export function Timer() {
   const [initialMinutes, setInitialMinutes] = useState<number>(25); // Default to 25 minutes
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0); // Represents percentage of time *elapsed* (0 to 100)
+  const [sessionCount, setSessionCount] = useState<number>(0); // Track completed sessions
+  const [showPauseDialog, setShowPauseDialog] = useState<boolean>(false); // Control pause confirmation dialog
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
@@ -44,6 +58,14 @@ export function Timer() {
   // Track mount state for client-side only operations
   useEffect(() => {
     setIsMounted(true);
+
+    // Load session count from localStorage
+    if (typeof window !== 'undefined') {
+        const storedCount = localStorage.getItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
+        if (storedCount) {
+            setSessionCount(parseInt(storedCount, 10));
+        }
+    }
 
     // Initialize Audio only on the client after mount
     try {
@@ -57,6 +79,7 @@ export function Timer() {
 
      // Cleanup function if component unmounts before sound loaded etc.
      return () => {
+        if (timerRef.current) clearInterval(timerRef.current);
         // Optional: Stop audio if playing on unmount
         // audioRef.current?.pause();
      };
@@ -84,6 +107,14 @@ export function Timer() {
     } else if (secondsRemaining <= 0 && isActive) { // Check for <= 0 to be safe
        if (timerRef.current) clearInterval(timerRef.current);
        setIsActive(false);
+
+       // Increment session count and save to localStorage
+       setSessionCount((prevCount) => {
+           const newCount = prevCount + 1;
+           localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, newCount.toString());
+           return newCount;
+       });
+
        // Play victory sound safely only if audio is ready
        if (audioRef.current) {
            audioRef.current.play().catch(error => console.error("Audio play failed:", error));
@@ -93,7 +124,11 @@ export function Timer() {
         description: "Great focus session completed!",
       });
       // Reset timer automatically after completion
-      resetTimer();
+       // Use setTimeout to allow toast and sound to finish briefly before resetting UI
+       setTimeout(() => {
+            resetTimer();
+        }, 500); // Adjust delay as needed
+
     } else {
        // Clear interval if timer becomes inactive or seconds hit 0 (redundant check added for safety)
        if (timerRef.current) clearInterval(timerRef.current);
@@ -119,8 +154,8 @@ export function Timer() {
   }, [secondsRemaining, totalSeconds]);
 
 
-  const toggleTimer = () => {
-    if (totalSeconds <= 0) return; // Don't start if duration is invalid
+  const handleToggleTimerClick = () => {
+    if (initialMinutes <= 0) return; // Don't start if duration is invalid
 
      // If timer is finished (secondsRemaining is 0) and not active, reset before starting
     if (secondsRemaining <= 0 && !isActive) {
@@ -129,10 +164,24 @@ export function Timer() {
        setTimeout(() => setIsActive(true), 10);
        return;
     }
-    // Otherwise, just toggle the active state
-    setIsActive(!isActive);
+
+    // If timer is active, show confirmation dialog to pause
+    if (isActive) {
+        setShowPauseDialog(true);
+    } else {
+        // Otherwise (timer is paused or stopped), just start it
+        setIsActive(true);
+    }
   };
 
+  const confirmPause = () => {
+      setIsActive(false); // Actually pause the timer
+      setShowPauseDialog(false);
+  };
+
+  const cancelPause = () => {
+      setShowPauseDialog(false); // Close dialog, timer remains active
+  };
 
   const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newMinutes = parseInt(event.target.value, 10);
@@ -153,6 +202,17 @@ export function Timer() {
         }
     }
   };
+
+   const resetSessionCount = () => {
+       setSessionCount(0);
+       if (typeof window !== 'undefined') {
+           localStorage.removeItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
+       }
+       toast({
+           title: "Session count reset.",
+       });
+   };
+
 
   // Use the progress state (0-100) directly for the interpolation ratio
   const progressBarColor = interpolateColor(progress / 100);
@@ -175,8 +235,8 @@ export function Timer() {
             indicatorStyle={{ backgroundColor: progressBarColor }}
            />
        </div>
-      <div className="flex space-x-3">
-        <Button onClick={toggleTimer} variant="default" size="lg" disabled={initialMinutes <= 0}>
+      <div className="flex space-x-3 items-center"> {/* Use items-center for vertical alignment */}
+        <Button onClick={handleToggleTimerClick} variant="default" size="lg" disabled={initialMinutes <= 0}>
            {/* Icon logic: Show Pause if active, otherwise show Play */}
            {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
            {/* Text logic: Show Pause if active. If inactive, show Start (even if time is 0, reset handles this) */}
@@ -217,6 +277,35 @@ export function Timer() {
           </PopoverContent>
         </Popover>
       </div>
+
+      {/* Session Counter Display and Reset */}
+      <div className="flex items-center space-x-2 text-sm text-muted-foreground mt-4">
+         <span>Completed Sessions: {sessionCount}</span>
+         <Button onClick={resetSessionCount} variant="ghost" size="icon" className="h-6 w-6" aria-label="Reset session count">
+             <RefreshCcw className="h-4 w-4" />
+         </Button>
+       </div>
+
+
+      {/* Pause Confirmation Dialog */}
+       <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+                 <AlertCircle className="h-5 w-5 text-destructive" /> Pause Session?
+             </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to pause your focus session?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={cancelPause}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPause} className={buttonVariants({ variant: 'destructive' })}>
+                Yes, Pause
+             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
