@@ -1,4 +1,4 @@
-{'use client';
+'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Subtask } from '@/types/goal';
@@ -114,4 +114,3 @@ export function SubtaskItem({
     </li>
   );
 }
-```

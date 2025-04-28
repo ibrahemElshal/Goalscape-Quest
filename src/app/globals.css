@@ -21,18 +21,21 @@ body {
     --secondary-foreground: 222 39% 11%; /* #111827 - Use main text for contrast */
     --muted: 210 17% 98%; /* #F9FAFB - Use light gray */
     --muted-foreground: 215 14% 46%; /* #6B7280 - Medium gray */
-    --accent: 217 91% 60%; /* #3B82F6 - Use Primary Blue for interactive elements */
-    --accent-foreground: 0 0% 100%; /* #FFFFFF - White text on accent */
+    /* Use Golden Yellow for interactive elements - changed based on user req */
+    --accent: 43 96% 56%; /* #FBBF24 - Golden Yellow (Highlight/Accent) */
+    --accent-foreground: 222 39% 11%; /* #111827 - Dark text for contrast on yellow */
+
     --destructive: 0 84% 60%; /* #EF4444 - Soft red */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF - White text on destructive */
     --border: 220 13% 91%; /* #E5E7EB - Light Gray Border */
     --input: 220 13% 91%; /* #E5E7EB - Light Gray Input Border */
     --ring: 217 91% 60%; /* #3B82F6 - Primary Blue for focus rings */
-    --chart-1: 217 91% 60%; /* #3B82F6 - Calm blue */
-    --chart-2: 145 63% 49%; /* #22C55E - Vibrant green */
-    --chart-3: 43 96% 56%; /* #FBBF24 - Golden yellow */
-    --chart-4: 27 97% 61%; /* #FB923C - Warm orange */
-    --chart-5: 215 14% 46%; /* #6B7280 - Medium gray */
+    /* Chart colors based on user palette */
+    --chart-1: 217 91% 60%; /* #3B82F6 - Calm blue (Primary) */
+    --chart-2: 145 63% 49%; /* #22C55E - Vibrant green (Success) */
+    --chart-3: 43 96% 56%; /* #FBBF24 - Golden yellow (Highlight/Accent) */
+    --chart-4: 27 97% 61%; /* #FB923C - Warm orange (Energy) */
+    --chart-5: 215 14% 46%; /* #6B7280 - Medium gray (Secondary Text) */
     --radius: 0.5rem;
 
     /* Sidebar - Light Theme */
@@ -40,33 +43,43 @@ body {
     --sidebar-foreground: 222 39% 11%; /* #111827 */
     --sidebar-primary: 217 91% 60%; /* #3B82F6 */
     --sidebar-primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --sidebar-accent: 0 0% 100%; /* #FFFFFF - White for sidebar accent bg */
-    --sidebar-accent-foreground: 217 91% 60%; /* #3B82F6 - Primary blue for sidebar accent text */
+    /* Sidebar accent uses card style for contrast */
+    --sidebar-accent: 0 0% 100%; /* #FFFFFF */
+    --sidebar-accent-foreground: 217 91% 60%; /* #3B82F6 */
     --sidebar-border: 220 13% 91%; /* #E5E7EB */
     --sidebar-ring: 217 91% 60%; /* #3B82F6 */
   }
 
   .dark {
     /* Dark Theme Colors */
+    /* Invert main background/foreground */
     --background: 222 39% 11%; /* #111827 */
     --foreground: 210 17% 98%; /* #F9FAFB */
+    /* Darker card, lighter text */
     --card: 215 28% 17%; /* #1F2937 - Darker card background */
     --card-foreground: 210 17% 98%; /* #F9FAFB */
     --popover: 215 28% 17%; /* #1F2937 */
     --popover-foreground: 210 17% 98%; /* #F9FAFB */
-    --primary: 217 91% 60%; /* #3B82F6 - Keep blue, adjust if needed */
-    --primary-foreground: 222 39% 11%; /* #111827 - Dark text on primary */
+    /* Keep primary blue, but use light text */
+    --primary: 217 91% 60%; /* #3B82F6 */
+    --primary-foreground: 0 0% 100%; /* #FFFFFF */
+    /* Darker secondary, lighter text */
     --secondary: 215 16% 26%; /* #374151 - Dark gray */
     --secondary-foreground: 216 12% 84%; /* #D1D5DB - Light gray */
     --muted: 215 16% 26%; /* #374151 */
     --muted-foreground: 214 9% 65%; /* #9CA3AF - Lighter medium gray */
-    --accent: 217 91% 60%; /* #3B82F6 - Keep blue */
-    --accent-foreground: 0 0% 100%; /* #FFFFFF - White text on accent */
-    --destructive: 0 72% 51%; /* #F87171 - Keep red, maybe slightly lighter */
+    /* Keep Accent Yellow, use dark text */
+    --accent: 43 96% 56%; /* #FBBF24 */
+    --accent-foreground: 222 39% 11%; /* #111827 */
+    /* Slightly lighter red for dark mode */
+    --destructive: 0 72% 51%; /* #F87171 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
-    --border: 215 16% 26%; /* #374151 - Darker border */
-    --input: 215 16% 26%; /* #374151 - Darker input */
-    --ring: 217 91% 70%; /* #60A5FA - Lighter blue for focus */
+    /* Darker borders/inputs */
+    --border: 215 16% 26%; /* #374151 */
+    --input: 215 16% 26%; /* #374151 */
+    /* Lighter blue for focus rings */
+    --ring: 217 91% 70%; /* #60A5FA */
+    /* Lighter Chart colors */
     --chart-1: 217 91% 70%; /* #60A5FA - Lighter Blue */
     --chart-2: 145 58% 59%; /* #4ADE80 - Lighter Green */
     --chart-3: 43 93% 66%; /* #FCD34D - Lighter Yellow */
@@ -78,15 +91,13 @@ body {
     --sidebar-background: 222 39% 11%; /* #111827 */
     --sidebar-foreground: 210 17% 98%; /* #F9FAFB */
     --sidebar-primary: 217 91% 60%; /* #3B82F6 */
-    --sidebar-primary-foreground: 222 39% 11%; /* #111827 */
-    --sidebar-accent: 215 16% 26%; /* #374151 - Dark gray for sidebar accent bg */
-    --sidebar-accent-foreground: 217 91% 70%; /* #60A5FA - Lighter blue for sidebar accent text */
+    --sidebar-primary-foreground: 0 0% 100%; /* #FFFFFF */
+    --sidebar-accent: 215 16% 26%; /* #374151 */
+    --sidebar-accent-foreground: 217 91% 70%; /* #60A5FA */
     --sidebar-border: 215 16% 26%; /* #374151 */
     --sidebar-ring: 217 91% 70%; /* #60A5FA */
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
@@ -95,4 +106,5 @@ body {
     min-height: 100vh;
   }
 }
-```
+
+/* Removed the second @layer base block that caused the error */
