@@ -8,10 +8,10 @@ import { AddGoalForm } from '@/components/add-goal-form';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle, PlusCircle } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
-import type { Goal } from '@/types/goal';
+import type { Goal, Subtask } from '@/types/goal';
 
 export default function Home() {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -22,7 +22,7 @@ export default function Home() {
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [progress, setProgress] = useState(0);
   const [showResetDialog, setShowResetDialog] = useState(false);
-  const [lastVisitDate, setLastVisitDate] = useState<string | null>(null);
+  // Removed lastVisitDate state as it's only used locally in useEffect
   const { theme, setTheme } = useTheme();
 
   // Load data from localStorage on initial render
@@ -33,23 +33,34 @@ export default function Home() {
     const storedQuote = localStorage.getItem('dailyQuote');
     const storedQuoteDate = localStorage.getItem('quoteDate');
 
+    let loadedGoals: Goal[] = [];
+    let loadedCompletedGoals: Goal[] = [];
+
     if (storedGoals) {
-      setGoals(JSON.parse(storedGoals));
+      loadedGoals = JSON.parse(storedGoals);
+      setGoals(loadedGoals);
     }
     if (storedCompletedGoals) {
-      setCompletedGoals(JSON.parse(storedCompletedGoals));
+       loadedCompletedGoals = JSON.parse(storedCompletedGoals);
+      setCompletedGoals(loadedCompletedGoals);
     }
-    if (storedLastVisit) {
-      setLastVisitDate(storedLastVisit);
-    }
+    // Initialize progress based on loaded goals
+    updateProgress(loadedGoals, loadedCompletedGoals);
+
 
     const today = new Date().toDateString();
 
     // Check for daily reset
     if (storedLastVisit && storedLastVisit !== today) {
       setShowResetDialog(true);
+    } else {
+      // Only update lastVisitDate if it's not the first visit of the day
+      // Or if it's the very first visit ever
+       if (!storedLastVisit || storedLastVisit === today) {
+         localStorage.setItem('lastVisitDate', today);
+       }
     }
-    localStorage.setItem('lastVisitDate', today);
+
 
     // Fetch or load quote
     if (storedQuote && storedQuoteDate === today) {
@@ -58,22 +69,21 @@ export default function Home() {
     } else {
       fetchQuote();
     }
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Empty dependency array ensures this runs only once on mount
 
   // Update localStorage whenever goals change
   useEffect(() => {
     localStorage.setItem('goals', JSON.stringify(goals));
-    updateProgress();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    updateProgress(goals, completedGoals);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goals]);
 
   // Update localStorage whenever completed goals change
   useEffect(() => {
     localStorage.setItem('completedGoals', JSON.stringify(completedGoals));
-    updateProgress();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    updateProgress(goals, completedGoals);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completedGoals]);
 
   // Fetch motivational quote
@@ -81,9 +91,13 @@ export default function Home() {
     setIsLoadingQuote(true);
     try {
       const result = await generateMotivationalQuote({});
-      setMotivationalQuote(result.quote);
-      localStorage.setItem('dailyQuote', JSON.stringify(result.quote));
-      localStorage.setItem('quoteDate', new Date().toDateString());
+      if (result?.quote) {
+        setMotivationalQuote(result.quote);
+        localStorage.setItem('dailyQuote', JSON.stringify(result.quote));
+        localStorage.setItem('quoteDate', new Date().toDateString());
+      } else {
+         throw new Error("No quote returned");
+      }
     } catch (error) {
       console.error('Error fetching motivational quote:', error);
       // Use a default quote in case of error
@@ -97,81 +111,302 @@ export default function Home() {
   }, []);
 
   // Update progress bar
-  const updateProgress = useCallback(() => {
-    const totalGoals = goals.length + completedGoals.length;
-    if (totalGoals === 0) {
-      setProgress(0);
-      return;
-    }
-    const completedCount = completedGoals.length;
-    const newProgress = Math.round((completedCount / totalGoals) * 100);
-    setProgress(newProgress);
-  }, [goals, completedGoals]);
+  const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
+    let totalItems = 0;
+    let completedItems = 0;
 
-  // Goal management functions
+    const countItems = (goalList: Goal[], countCompleted: boolean = false) => {
+      goalList.forEach(goal => {
+        if (goal.subtasks && goal.subtasks.length > 0) {
+          totalItems += goal.subtasks.length;
+          if(countCompleted) {
+             completedItems += goal.subtasks.filter(st => st.completed).length;
+          }
+        } else {
+          totalItems += 1;
+           if(countCompleted && goal.completed) {
+             completedItems += 1;
+           }
+        }
+      });
+    };
+
+    countItems(currentGoals);
+    countItems(currentCompletedGoals, true); // Count completed items only from the completed list
+
+    // Recalculate completed items across both lists based on actual status
+    completedItems = 0;
+     [...currentGoals, ...currentCompletedGoals].forEach(goal => {
+        if (goal.subtasks && goal.subtasks.length > 0) {
+          completedItems += goal.subtasks.filter(st => st.completed).length;
+        } else if (goal.completed) {
+          completedItems += 1;
+        }
+      });
+
+
+    if (totalItems === 0) {
+      setProgress(0);
+    } else {
+       const newProgress = Math.round((completedItems / totalItems) * 100);
+       setProgress(newProgress);
+    }
+
+  }, []);
+
+
+  // --- Goal Management Functions ---
   const addGoal = (text: string) => {
-    const newGoal = { id: Date.now().toString(), text, completed: false };
-    setGoals([newGoal, ...goals]);
+    const newGoal: Goal = {
+      id: Date.now().toString(),
+      text,
+      completed: false,
+      subtasks: [],
+    };
+    setGoals(prevGoals => [newGoal, ...prevGoals]);
   };
 
-  const toggleGoal = (id: string) => {
-    // Check if the goal is in the 'Today's Goals' list
-    const goalIndex = goals.findIndex((goal) => goal.id === id);
-    if (goalIndex !== -1) {
-      const goalToComplete = goals[goalIndex];
-      goalToComplete.completed = true;
-      setCompletedGoals([goalToComplete, ...completedGoals]);
-      setGoals(goals.filter((goal) => goal.id !== id));
+ const toggleGoal = (id: string) => {
+    let goalToMove: Goal | undefined;
+    let sourceList: 'today' | 'completed';
+
+    // Find goal in today's list
+    const todayIndex = goals.findIndex((goal) => goal.id === id);
+    if (todayIndex !== -1) {
+      goalToMove = { ...goals[todayIndex] };
+      sourceList = 'today';
     } else {
-      // Check if the goal is in the 'Completed Goals' list
-      const completedGoalIndex = completedGoals.findIndex(
-        (goal) => goal.id === id
-      );
-      if (completedGoalIndex !== -1) {
-        const goalToUncomplete = completedGoals[completedGoalIndex];
-        goalToUncomplete.completed = false;
-        setGoals([goalToUncomplete, ...goals]);
-        setCompletedGoals(completedGoals.filter((goal) => goal.id !== id));
+      // Find goal in completed list
+      const completedIndex = completedGoals.findIndex((goal) => goal.id === id);
+      if (completedIndex !== -1) {
+        goalToMove = { ...completedGoals[completedIndex] };
+        sourceList = 'completed';
       }
     }
+
+    if (!goalToMove) return; // Goal not found
+
+    const isCompleting = sourceList === 'today';
+    goalToMove.completed = isCompleting;
+
+    // Toggle all subtasks based on parent goal's new status
+    if (goalToMove.subtasks) {
+      goalToMove.subtasks = goalToMove.subtasks.map(st => ({ ...st, completed: isCompleting }));
+    }
+
+    if (isCompleting) {
+      // Move from today to completed
+      setGoals(prev => prev.filter((goal) => goal.id !== id));
+      setCompletedGoals(prev => [goalToMove!, ...prev]);
+    } else {
+      // Move from completed to today
+      setCompletedGoals(prev => prev.filter((goal) => goal.id !== id));
+      setGoals(prev => [goalToMove!, ...prev]);
+    }
   };
+
 
   const deleteGoal = (id: string, listType: 'today' | 'completed') => {
     if (listType === 'today') {
-      setGoals(goals.filter((goal) => goal.id !== id));
+      setGoals(prevGoals => prevGoals.filter((goal) => goal.id !== id));
     } else {
-      setCompletedGoals(completedGoals.filter((goal) => goal.id !== id));
+      setCompletedGoals(prevCompletedGoals => prevCompletedGoals.filter((goal) => goal.id !== id));
     }
   };
 
   const editGoal = (id: string, newText: string, listType: 'today' | 'completed') => {
+     const updateList = (list: Goal[]) =>
+      list.map((goal) =>
+        goal.id === id ? { ...goal, text: newText } : goal
+      );
+
     if (listType === 'today') {
-      setGoals(
-        goals.map((goal) => (goal.id === id ? { ...goal, text: newText } : goal))
-      );
+      setGoals(updateList);
     } else {
-       setCompletedGoals(
-        completedGoals.map((goal) => (goal.id === id ? { ...goal, text: newText } : goal))
-      );
+       setCompletedGoals(updateList);
     }
   };
 
-  // Daily reset actions
+
+  // --- Subtask Management Functions ---
+
+  const addSubtask = (goalId: string, text: string) => {
+     const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false };
+
+     const updateGoalWithSubtask = (goal: Goal): Goal => {
+         if (goal.id === goalId) {
+             // Add the new subtask
+             const updatedSubtasks = [...(goal.subtasks || []), newSubtask];
+             // If adding the first subtask, mark parent as incomplete
+             // Ensure parent is incomplete if it has open subtasks
+            const parentCompleted = updatedSubtasks.length > 0 ? updatedSubtasks.every(st => st.completed) : goal.completed;
+            return { ...goal, subtasks: updatedSubtasks, completed: parentCompleted };
+         }
+         return goal;
+     };
+
+     setGoals(prevGoals => prevGoals.map(updateGoalWithSubtask));
+     setCompletedGoals(prevCompleted => prevCompleted.map(updateGoalWithSubtask));
+
+     // Ensure parent goal is in the correct list after adding subtask
+     const parentGoal = goals.find(g => g.id === goalId) || completedGoals.find(g => g.id === goalId);
+     if (parentGoal && parentGoal.completed && parentGoal.subtasks?.some(st => !st.completed)) {
+         // If parent was completed but now has an incomplete subtask, move it back to 'today'
+         if (completedGoals.some(g => g.id === goalId)) {
+             const goalToMove = completedGoals.find(g => g.id === goalId)!;
+             goalToMove.completed = false; // Mark as incomplete
+              goalToMove.subtasks = goalToMove.subtasks?.map(st => st.id === newSubtask.id ? newSubtask : st) ?? [newSubtask];
+
+             setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+             setGoals(prev => [goalToMove, ...prev]);
+         }
+     }
+ };
+
+
+ const toggleSubtask = (goalId: string, subtaskId: string) => {
+    const updateGoal = (goal: Goal): Goal => {
+        if (goal.id === goalId) {
+            const updatedSubtasks = goal.subtasks?.map(st =>
+                st.id === subtaskId ? { ...st, completed: !st.completed } : st
+            ) || [];
+            // Parent goal is complete only if ALL subtasks are complete
+            const allSubtasksCompleted = updatedSubtasks.every(st => st.completed);
+            return { ...goal, subtasks: updatedSubtasks, completed: allSubtasksCompleted };
+        }
+        return goal;
+    };
+
+    // Apply the update to both lists first
+    const updatedGoals = goals.map(updateGoal);
+    const updatedCompletedGoals = completedGoals.map(updateGoal);
+
+    // Find the potentially affected goal
+    let affectedGoal = updatedGoals.find(g => g.id === goalId) || updatedCompletedGoals.find(g => g.id === goalId);
+
+    if (affectedGoal) {
+        // Check if the goal needs to move list
+        const isInTodayList = updatedGoals.some(g => g.id === goalId);
+
+        if (affectedGoal.completed && isInTodayList) {
+            // Move from today to completed
+            setGoals(updatedGoals.filter(g => g.id !== goalId));
+            setCompletedGoals(prev => [affectedGoal!, ...prev]);
+        } else if (!affectedGoal.completed && !isInTodayList) {
+            // Move from completed to today
+            setCompletedGoals(updatedCompletedGoals.filter(g => g.id !== goalId));
+            setGoals(prev => [affectedGoal!, ...prev]);
+        } else {
+            // Goal stays in its current list, just update state
+            setGoals(updatedGoals);
+            setCompletedGoals(updatedCompletedGoals);
+        }
+    } else {
+       // If goal wasn't found (shouldn't happen), just update lists
+       setGoals(updatedGoals);
+       setCompletedGoals(updatedCompletedGoals);
+    }
+};
+
+
+ const deleteSubtask = (goalId: string, subtaskId: string) => {
+     const updateGoal = (goal: Goal): Goal => {
+         if (goal.id === goalId) {
+             const updatedSubtasks = goal.subtasks?.filter(st => st.id !== subtaskId) || [];
+             // Recalculate parent completion status if necessary
+             const parentCompleted = updatedSubtasks.length > 0
+                ? updatedSubtasks.every(st => st.completed)
+                : goal.completed; // Maintain original completion if no subtasks left
+                // If removing the last subtask, parent completion depends on its original state OR if it was auto-completed
+                const finalCompleted = updatedSubtasks.length === 0 ? (completedGoals.some(g => g.id === goalId)) : parentCompleted;
+
+             return { ...goal, subtasks: updatedSubtasks, completed: finalCompleted };
+         }
+         return goal;
+     };
+
+     const updatedGoals = goals.map(updateGoal);
+     const updatedCompletedGoals = completedGoals.map(updateGoal);
+
+      // Find the potentially affected goal
+     let affectedGoal = updatedGoals.find(g => g.id === goalId) || updatedCompletedGoals.find(g => g.id === goalId);
+
+     if(affectedGoal) {
+        const isInTodayList = updatedGoals.some(g => g.id === goalId);
+        const hasRemainingSubtasks = affectedGoal.subtasks && affectedGoal.subtasks.length > 0;
+
+        // If goal is complete AND has no subtasks left AND is in today list, move to completed
+        if(affectedGoal.completed && !hasRemainingSubtasks && isInTodayList) {
+             setGoals(updatedGoals.filter(g => g.id !== goalId));
+             setCompletedGoals(prev => [affectedGoal!, ...prev]);
+        }
+        // If goal is incomplete AND has no subtasks left AND is in completed list, move to today (shouldn't normally happen unless manually moved before)
+        else if (!affectedGoal.completed && !hasRemainingSubtasks && !isInTodayList) {
+             setCompletedGoals(updatedCompletedGoals.filter(g => g.id !== goalId));
+             setGoals(prev => [affectedGoal!, ...prev]);
+        }
+        // If goal becomes complete due to subtask deletion and is in today, move it
+        else if (affectedGoal.completed && isInTodayList && hasRemainingSubtasks && affectedGoal.subtasks?.every(st => st.completed)) {
+            setGoals(updatedGoals.filter(g => g.id !== goalId));
+             setCompletedGoals(prev => [affectedGoal!, ...prev]);
+        }
+        // If goal becomes incomplete due to subtask deletion (shouldn't happen?) and is in completed, move it
+         else if (!affectedGoal.completed && !isInTodayList && hasRemainingSubtasks) {
+             setCompletedGoals(updatedCompletedGoals.filter(g => g.id !== goalId));
+             setGoals(prev => [affectedGoal!, ...prev]);
+         }
+        else {
+            // No list change needed, just update state
+            setGoals(updatedGoals);
+            setCompletedGoals(updatedCompletedGoals);
+        }
+
+     } else {
+       setGoals(updatedGoals);
+       setCompletedGoals(updatedCompletedGoals);
+     }
+
+ };
+
+ const editSubtask = (goalId: string, subtaskId: string, newText: string) => {
+     const updateGoal = (goal: Goal): Goal => {
+         if (goal.id === goalId) {
+             const updatedSubtasks = goal.subtasks?.map(st =>
+                 st.id === subtaskId ? { ...st, text: newText } : st
+             ) || [];
+             return { ...goal, subtasks: updatedSubtasks };
+         }
+         return goal;
+     };
+     setGoals(prevGoals => prevGoals.map(updateGoal));
+     setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
+ };
+
+
+  // --- Daily reset actions ---
   const handleReviewGoals = () => {
-    // Move completed goals back to today's list
-    const goalsToReview = completedGoals.map(goal => ({...goal, completed: false}));
-    setGoals([...goalsToReview, ...goals]);
+    // Move *all* completed goals back to today's list, marking them and their subtasks as incomplete
+    const goalsToReview = completedGoals.map(goal => ({
+      ...goal,
+      completed: false,
+      subtasks: goal.subtasks?.map(st => ({...st, completed: false }))
+    }));
+    setGoals(prevGoals => [...goalsToReview, ...prevGoals]);
     setCompletedGoals([]);
     setShowResetDialog(false);
+    localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
   };
 
   const handleClearGoals = () => {
-    setCompletedGoals([]);
+    setCompletedGoals([]); // Only clear the completed list
     setShowResetDialog(false);
+     localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
   };
 
   const handleKeepGoals = () => {
+    // Keep completed goals as they are
     setShowResetDialog(false);
+     localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
   };
 
 
@@ -230,6 +465,10 @@ export default function Home() {
               onToggleGoal={toggleGoal}
               onDeleteGoal={(id) => deleteGoal(id, 'today')}
               onEditGoal={(id, text) => editGoal(id, text, 'today')}
+              onAddSubtask={addSubtask}
+              onToggleSubtask={toggleSubtask}
+              onDeleteSubtask={deleteSubtask}
+              onEditSubtask={editSubtask}
               listType="today"
             />
              {goals.length === 0 && (
@@ -250,6 +489,10 @@ export default function Home() {
               onToggleGoal={toggleGoal}
               onDeleteGoal={(id) => deleteGoal(id, 'completed')}
                onEditGoal={(id, text) => editGoal(id, text, 'completed')}
+               onAddSubtask={addSubtask}
+               onToggleSubtask={toggleSubtask}
+               onDeleteSubtask={deleteSubtask}
+               onEditSubtask={editSubtask}
               listType="completed"
             />
              {completedGoals.length === 0 && (

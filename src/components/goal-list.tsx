@@ -9,10 +9,24 @@ interface GoalListProps {
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id: string) => void;
   onEditGoal: (id: string, newText: string) => void;
+  onAddSubtask: (goalId: string, text: string) => void;
+  onToggleSubtask: (goalId: string, subtaskId: string) => void;
+  onDeleteSubtask: (goalId: string, subtaskId: string) => void;
+  onEditSubtask: (goalId: string, subtaskId: string, newText: string) => void;
   listType: 'today' | 'completed';
 }
 
-export function GoalList({ goals, onToggleGoal, onDeleteGoal, onEditGoal, listType }: GoalListProps) {
+export function GoalList({
+  goals,
+  onToggleGoal,
+  onDeleteGoal,
+  onEditGoal,
+  onAddSubtask,
+  onToggleSubtask,
+  onDeleteSubtask,
+  onEditSubtask,
+  listType
+}: GoalListProps) {
   return (
     <ul className="space-y-3">
       {goals.map((goal) => (
@@ -22,6 +36,10 @@ export function GoalList({ goals, onToggleGoal, onDeleteGoal, onEditGoal, listTy
           onToggleGoal={onToggleGoal}
           onDeleteGoal={onDeleteGoal}
           onEditGoal={onEditGoal}
+          onAddSubtask={onAddSubtask}
+          onToggleSubtask={onToggleSubtask}
+          onDeleteSubtask={onDeleteSubtask}
+          onEditSubtask={onEditSubtask}
           listType={listType}
         />
       ))}
