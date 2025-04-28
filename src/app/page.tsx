@@ -23,8 +23,14 @@ export default function Home() {
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [progress, setProgress] = useState(0);
   const [showResetDialog, setShowResetDialog] = useState(false);
+  const [isMounted, setIsMounted] = useState(false); // State to track component mount
   // Removed lastVisitDate state as it's only used locally in useEffect
   const { theme, setTheme } = useTheme();
+
+  // Handle mounting state for hydration fix
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Load data from localStorage on initial render
   useEffect(() => {
@@ -411,6 +417,15 @@ export default function Home() {
   };
 
 
+  // Render null or a placeholder during server render / initial client render before mount
+  const renderThemeToggle = () => {
+    if (!isMounted) {
+      return <div className="h-5 w-5" />; // Placeholder to prevent layout shift
+    }
+    return theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />;
+  };
+
+
   return (
     <div className="min-h-screen flex flex-col p-4 md:p-8 bg-background text-foreground transition-colors duration-300">
       <header className="flex justify-between items-center mb-6 md:mb-10">
@@ -421,7 +436,7 @@ export default function Home() {
           onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           aria-label="Toggle theme"
         >
-          {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+           {renderThemeToggle()} {/* Use the conditional rendering function */}
         </Button>
       </header>
 
