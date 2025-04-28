@@ -16,7 +16,7 @@ const formatTime = (seconds: number): string => {
   return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
-// Helper function to interpolate color from red to green based on elapsed time
+// Helper function to interpolate color from red (0) to green (120) HSL hue
 const interpolateColor = (progressRatio: number): string => {
     // Ensure progressRatio is between 0 (start) and 1 (end)
     const p = Math.max(0, Math.min(1, progressRatio));
@@ -33,39 +33,49 @@ export function Timer() {
   const [initialMinutes, setInitialMinutes] = useState<number>(25); // Default to 25 minutes
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
-  const [progress, setProgress] = useState<number>(100); // Represents percentage of time *remaining*
+  const [progress, setProgress] = useState<number>(0); // Represents percentage of time *elapsed* (0 to 100)
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
+  const [isMounted, setIsMounted] = useState(false); // Track mount state
 
   const totalSeconds = initialMinutes * 60;
 
-  // Load audio file - placed in public folder
+  // Track mount state for client-side only operations
   useEffect(() => {
-    // Ensure this runs only on the client
-    if (typeof window !== 'undefined') {
-        // Try to create Audio object. Handle potential errors if Audio context isn't available.
-        try {
-            audioRef.current = new Audio('/sounds/victory.mp3'); // Ensure you have this audio file
-            audioRef.current.preload = 'auto'; // Preload the audio
-        } catch (error) {
-             console.error("Failed to initialize Audio:", error);
-             // Handle the error appropriately, e.g., disable sound playback features
-        }
+    setIsMounted(true);
+
+    // Initialize Audio only on the client after mount
+    try {
+        audioRef.current = new Audio('/sounds/victory.mp3'); // Ensure you have this audio file in public/sounds
+        audioRef.current.preload = 'auto'; // Preload the audio
+    } catch (error) {
+         console.error("Failed to initialize Audio:", error);
+         // Handle the error appropriately, e.g., disable sound playback features
     }
-  }, []);
+
+     // Cleanup function if component unmounts before sound loaded etc.
+     return () => {
+        // Optional: Stop audio if playing on unmount
+        // audioRef.current?.pause();
+     };
+  }, []); // Empty dependency array ensures this runs only once on mount
+
 
    // Reset timer function using useCallback to memoize
    const resetTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     setIsActive(false);
     setSecondsRemaining(initialMinutes * 60);
-    setProgress(100); // Reset progress to full
+    setProgress(0); // Reset progress to 0 (start)
   }, [initialMinutes]); // Dependency: initialMinutes
 
 
   // Timer logic
   useEffect(() => {
+    // Don't run timer logic on the server or before mount
+    if (!isMounted || typeof window === 'undefined') return;
+
     if (isActive && secondsRemaining > 0) {
       timerRef.current = setInterval(() => {
         setSecondsRemaining((prev) => prev - 1);
@@ -73,14 +83,16 @@ export function Timer() {
     } else if (secondsRemaining === 0 && isActive) {
        if (timerRef.current) clearInterval(timerRef.current);
        setIsActive(false);
-       // Play victory sound safely
-       audioRef.current?.play().catch(error => console.error("Audio play failed:", error));
+       // Play victory sound safely only if audio is ready
+       if (audioRef.current) {
+           audioRef.current.play().catch(error => console.error("Audio play failed:", error));
+       }
        toast({
         title: "Time's up!",
         description: "Great focus session completed!",
       });
-      // Reset the timer automatically after completion using the memoized function
-      resetTimer();
+      // Optionally reset timer automatically after completion
+      // resetTimer(); // Uncomment to auto-reset
     } else {
        // Clear interval if timer becomes inactive or seconds hit 0 (redundant check added for safety)
        if (timerRef.current) clearInterval(timerRef.current);
@@ -91,15 +103,17 @@ export function Timer() {
       if (timerRef.current) clearInterval(timerRef.current);
     };
     // Added resetTimer to dependencies as it's used inside the effect for auto-reset
-  }, [isActive, secondsRemaining, toast, resetTimer]);
+  }, [isActive, secondsRemaining, toast, resetTimer, isMounted]);
 
-  // Update progress bar value (percentage of time remaining)
+  // Update progress bar value (percentage of time *elapsed*)
   useEffect(() => {
     if (totalSeconds > 0) {
-      const currentProgress = Math.max(0, (secondsRemaining / totalSeconds) * 100);
+      // Calculate elapsed time percentage
+      const elapsedSeconds = totalSeconds - secondsRemaining;
+      const currentProgress = Math.max(0, Math.min(100, (elapsedSeconds / totalSeconds) * 100));
       setProgress(currentProgress);
     } else {
-        setProgress(100); // Default to 100 if totalSeconds is 0 or invalid
+        setProgress(0); // Default to 0 if totalSeconds is 0 or invalid
     }
   }, [secondsRemaining, totalSeconds]);
 
@@ -126,7 +140,7 @@ export function Timer() {
        // Reset timer's remaining seconds and progress ONLY if timer is NOT active
        if (!isActive) {
           setSecondsRemaining(newMinutes * 60);
-           setProgress(100); // Reset progress when duration changes and timer is paused/stopped
+           setProgress(0); // Reset progress when duration changes and timer is paused/stopped
        }
     } else if (event.target.value === '') {
         // Handle empty input: maybe default to 1 or keep the previous valid value?
@@ -134,29 +148,29 @@ export function Timer() {
         setInitialMinutes(1);
         if (!isActive) {
            setSecondsRemaining(60);
-            setProgress(100);
+            setProgress(0);
         }
     }
   };
 
-  // Calculate the ratio of time elapsed (0 at start, 1 at end)
-  const timeElapsedRatio = totalSeconds > 0 ? Math.max(0, Math.min(1, 1 - (secondsRemaining / totalSeconds))) : 0;
-  // Interpolate color based on time elapsed ratio (0 -> red, 1 -> green)
-  const progressBarColor = interpolateColor(timeElapsedRatio);
+  // Use the progress state (0-100) directly for the interpolation ratio
+  const progressBarColor = interpolateColor(progress / 100);
 
 
   return (
     <div className="flex flex-col items-center space-y-4">
       <div className="text-6xl font-mono font-semibold text-foreground tabular-nums">
-        {formatTime(secondsRemaining)}
+        {/* Render placeholder or actual time based on mount state */}
+        {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
       </div>
       <div className="w-full max-w-md">
           {/* Pass the dynamic color via indicatorStyle */}
           {/* The Progress component's indicator already has transition-all */}
           <Progress
-            value={progress} // This controls the width (time remaining)
+            value={progress} // This controls the width (time elapsed)
             className="h-4 w-full bg-secondary rounded-full overflow-hidden"
             // Apply the calculated color to the indicator's background
+            // The progress value directly reflects elapsed time percentage
             indicatorStyle={{ backgroundColor: progressBarColor }}
            />
        </div>
@@ -165,7 +179,7 @@ export function Timer() {
            {/* Icon logic: Show Pause if active, otherwise show Play */}
            {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
            {/* Text logic: Show Pause if active. If inactive, show Start (even if time is 0, reset handles this) */}
-           <span className="ml-2">{isActive ? 'Pause' : 'Start'}</span>
+           <span className="ml-2">{isActive ? 'Pause' : secondsRemaining === 0 ? 'Start' : 'Start'}</span>
         </Button>
         <Button onClick={resetTimer} variant="outline" size="lg">
           <RotateCcw className="h-6 w-6" />
