@@ -5,10 +5,11 @@ import { generateMotivationalQuote } from '@/ai/flows/motivational-quote';
 import type { Quote } from '@/services/quote';
 import { GoalList } from '@/components/goal-list';
 import { AddGoalForm } from '@/components/add-goal-form';
+import { Timer } from '@/components/timer'; // Import the Timer component
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -444,6 +445,18 @@ export default function Home() {
       </Card>
 
       <AddGoalForm onAddGoal={addGoal} />
+
+      {/* Timer Section */}
+      <Card className="my-6 md:my-8 shadow-md transition-shadow duration-300 bg-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-card-foreground">
+            <TimerIcon className="h-5 w-5 text-accent" /> Focus Timer
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Timer />
+        </CardContent>
+      </Card>
 
       <div className="mt-6 md:mt-8">
         <h2 className="text-xl font-semibold mb-2 text-secondary-foreground">Progress</h2>
