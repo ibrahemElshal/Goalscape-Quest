@@ -8,74 +8,81 @@ body {
 
 @layer base {
   :root {
-    --background: 0 0% 98%; /* Very light gray for background */
-    --foreground: 200 10% 20%; /* Dark grayish blue for text */
-    --card: 0 0% 100%; /* White for cards */
-    --card-foreground: 200 10% 20%; /* Dark grayish blue for card text */
-    --popover: 0 0% 100%; /* White for popovers */
-    --popover-foreground: 200 10% 20%; /* Dark grayish blue for popover text */
-    --primary: 174 44% 50%; /* Teal */
-    --primary-foreground: 0 0% 100%; /* White for primary text */
-    --secondary: 210 30% 96%; /* Light pastel blue */
-    --secondary-foreground: 200 10% 30%; /* Slightly lighter grayish blue */
-    --muted: 210 30% 96%; /* Light pastel blue */
-    --muted-foreground: 200 10% 45%; /* Medium grayish blue */
-    --accent: 174 44% 50%; /* Teal */
-    --accent-foreground: 0 0% 100%; /* White for accent text */
-    --destructive: 0 72% 51%; /* Soft red */
-    --destructive-foreground: 0 0% 98%; /* Very light gray for destructive text */
-    --border: 210 20% 90%; /* Light gray border */
-    --input: 210 20% 90%; /* Light gray input border */
-    --ring: 174 44% 50%; /* Teal for focus rings */
-    --chart-1: 174 44% 50%; /* Teal */
-    --chart-2: 210 40% 60%; /* Muted Blue */
-    --chart-3: 30 80% 70%; /* Soft Orange */
-    --chart-4: 120 30% 75%; /* Soft Green */
-    --chart-5: 270 40% 75%; /* Soft Purple */
+    /* Light Theme Colors */
+    --background: 210 17% 98%; /* #F9FAFB - Very light grayish white */
+    --foreground: 222 39% 11%; /* #111827 - Very dark gray */
+    --card: 0 0% 100%; /* #FFFFFF - White */
+    --card-foreground: 222 39% 11%; /* #111827 */
+    --popover: 0 0% 100%; /* #FFFFFF */
+    --popover-foreground: 222 39% 11%; /* #111827 */
+    --primary: 217 91% 60%; /* #3B82F6 - Calm blue */
+    --primary-foreground: 0 0% 100%; /* #FFFFFF - White text on primary */
+    --secondary: 210 17% 98%; /* #F9FAFB - Use light gray */
+    --secondary-foreground: 222 39% 11%; /* #111827 - Use main text for contrast */
+    --muted: 210 17% 98%; /* #F9FAFB - Use light gray */
+    --muted-foreground: 215 14% 46%; /* #6B7280 - Medium gray */
+    --accent: 217 91% 60%; /* #3B82F6 - Use Primary Blue for interactive elements */
+    --accent-foreground: 0 0% 100%; /* #FFFFFF - White text on accent */
+    --destructive: 0 84% 60%; /* #EF4444 - Soft red */
+    --destructive-foreground: 0 0% 100%; /* #FFFFFF - White text on destructive */
+    --border: 220 13% 91%; /* #E5E7EB - Light Gray Border */
+    --input: 220 13% 91%; /* #E5E7EB - Light Gray Input Border */
+    --ring: 217 91% 60%; /* #3B82F6 - Primary Blue for focus rings */
+    --chart-1: 217 91% 60%; /* #3B82F6 - Calm blue */
+    --chart-2: 145 63% 49%; /* #22C55E - Vibrant green */
+    --chart-3: 43 96% 56%; /* #FBBF24 - Golden yellow */
+    --chart-4: 27 97% 61%; /* #FB923C - Warm orange */
+    --chart-5: 215 14% 46%; /* #6B7280 - Medium gray */
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 200 10% 20%;
-    --sidebar-primary: 174 44% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 30% 96%;
-    --sidebar-accent-foreground: 200 10% 30%;
-    --sidebar-border: 210 20% 90%;
-    --sidebar-ring: 174 44% 50%;
+
+    /* Sidebar - Light Theme */
+    --sidebar-background: 210 17% 98%; /* #F9FAFB */
+    --sidebar-foreground: 222 39% 11%; /* #111827 */
+    --sidebar-primary: 217 91% 60%; /* #3B82F6 */
+    --sidebar-primary-foreground: 0 0% 100%; /* #FFFFFF */
+    --sidebar-accent: 0 0% 100%; /* #FFFFFF - White for sidebar accent bg */
+    --sidebar-accent-foreground: 217 91% 60%; /* #3B82F6 - Primary blue for sidebar accent text */
+    --sidebar-border: 220 13% 91%; /* #E5E7EB */
+    --sidebar-ring: 217 91% 60%; /* #3B82F6 */
   }
 
   .dark {
-    --background: 210 15% 15%; /* Dark blue-gray background */
-    --foreground: 210 10% 95%; /* Very light gray text */
-    --card: 210 15% 20%; /* Slightly darker blue-gray for cards */
-    --card-foreground: 210 10% 95%; /* Very light gray for card text */
-    --popover: 210 15% 20%; /* Slightly darker blue-gray for popovers */
-    --popover-foreground: 210 10% 95%; /* Very light gray for popover text */
-    --primary: 174 44% 50%; /* Teal */
-    --primary-foreground: 210 15% 10%; /* Darker text for primary elements */
-    --secondary: 210 15% 25%; /* Darker pastel blue */
-    --secondary-foreground: 210 10% 85%; /* Lighter gray */
-    --muted: 210 15% 25%; /* Darker pastel blue */
-    --muted-foreground: 210 10% 65%; /* Medium gray */
-    --accent: 174 44% 50%; /* Teal */
-    --accent-foreground: 210 15% 10%; /* Darker text for accent elements */
-    --destructive: 0 60% 45%; /* Slightly darker soft red */
-    --destructive-foreground: 210 10% 95%; /* Very light gray for destructive text */
-    --border: 210 10% 30%; /* Darker gray border */
-    --input: 210 10% 30%; /* Darker gray input border */
-    --ring: 174 44% 60%; /* Lighter Teal for focus rings */
-    --chart-1: 174 44% 60%; /* Lighter Teal */
-    --chart-2: 210 40% 70%; /* Lighter Muted Blue */
-    --chart-3: 30 80% 80%; /* Lighter Soft Orange */
-    --chart-4: 120 30% 85%; /* Lighter Soft Green */
-    --chart-5: 270 40% 85%; /* Lighter Soft Purple */
-    --sidebar-background: 210 15% 15%;
-    --sidebar-foreground: 210 10% 95%;
-    --sidebar-primary: 174 44% 50%;
-    --sidebar-primary-foreground: 210 15% 10%;
-    --sidebar-accent: 210 15% 25%;
-    --sidebar-accent-foreground: 210 10% 85%;
-    --sidebar-border: 210 10% 30%;
-    --sidebar-ring: 174 44% 60%;
+    /* Dark Theme Colors */
+    --background: 222 39% 11%; /* #111827 */
+    --foreground: 210 17% 98%; /* #F9FAFB */
+    --card: 215 28% 17%; /* #1F2937 - Darker card background */
+    --card-foreground: 210 17% 98%; /* #F9FAFB */
+    --popover: 215 28% 17%; /* #1F2937 */
+    --popover-foreground: 210 17% 98%; /* #F9FAFB */
+    --primary: 217 91% 60%; /* #3B82F6 - Keep blue, adjust if needed */
+    --primary-foreground: 222 39% 11%; /* #111827 - Dark text on primary */
+    --secondary: 215 16% 26%; /* #374151 - Dark gray */
+    --secondary-foreground: 216 12% 84%; /* #D1D5DB - Light gray */
+    --muted: 215 16% 26%; /* #374151 */
+    --muted-foreground: 214 9% 65%; /* #9CA3AF - Lighter medium gray */
+    --accent: 217 91% 60%; /* #3B82F6 - Keep blue */
+    --accent-foreground: 0 0% 100%; /* #FFFFFF - White text on accent */
+    --destructive: 0 72% 51%; /* #F87171 - Keep red, maybe slightly lighter */
+    --destructive-foreground: 0 0% 100%; /* #FFFFFF */
+    --border: 215 16% 26%; /* #374151 - Darker border */
+    --input: 215 16% 26%; /* #374151 - Darker input */
+    --ring: 217 91% 70%; /* #60A5FA - Lighter blue for focus */
+    --chart-1: 217 91% 70%; /* #60A5FA - Lighter Blue */
+    --chart-2: 145 58% 59%; /* #4ADE80 - Lighter Green */
+    --chart-3: 43 93% 66%; /* #FCD34D - Lighter Yellow */
+    --chart-4: 27 96% 71%; /* #FDBA74 - Lighter Orange */
+    --chart-5: 214 9% 65%; /* #9CA3AF - Lighter Medium Gray */
+    --radius: 0.5rem;
+
+    /* Sidebar - Dark Theme */
+    --sidebar-background: 222 39% 11%; /* #111827 */
+    --sidebar-foreground: 210 17% 98%; /* #F9FAFB */
+    --sidebar-primary: 217 91% 60%; /* #3B82F6 */
+    --sidebar-primary-foreground: 222 39% 11%; /* #111827 */
+    --sidebar-accent: 215 16% 26%; /* #374151 - Dark gray for sidebar accent bg */
+    --sidebar-accent-foreground: 217 91% 70%; /* #60A5FA - Lighter blue for sidebar accent text */
+    --sidebar-border: 215 16% 26%; /* #374151 */
+    --sidebar-ring: 217 91% 70%; /* #60A5FA */
   }
 }
 
@@ -88,3 +95,4 @@ body {
     min-height: 100vh;
   }
 }
+```

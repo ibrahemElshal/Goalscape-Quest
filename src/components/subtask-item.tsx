@@ -1,4 +1,4 @@
-'use client';
+{'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Subtask } from '@/types/goal';
@@ -104,13 +104,14 @@ export function SubtaskItem({
       {!isEditing && (
         <div className="flex items-center space-x-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
            <Button variant="ghost" size="icon" onClick={handleEdit} className="h-6 w-6" aria-label="Edit subtask" disabled={parentCompleted}>
-            <Edit className="h-3 w-3 text-blue-500" />
+            <Edit className="h-3 w-3 text-primary" /> {/* Primary Color */}
           </Button>
           <Button variant="ghost" size="icon" onClick={() => onDeleteSubtask(goalId, subtask.id)} className="h-6 w-6" aria-label="Delete subtask">
-            <Trash2 className="h-3 w-3 text-destructive" />
+            <Trash2 className="h-3 w-3 text-destructive" /> {/* Destructive Color */}
           </Button>
         </div>
       )}
     </li>
   );
 }
+```

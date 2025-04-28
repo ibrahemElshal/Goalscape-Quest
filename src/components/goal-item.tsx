@@ -1,4 +1,4 @@
-'use client';
+{'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Goal, Subtask } from '@/types/goal';
@@ -117,7 +117,7 @@ export function GoalItem({
 
 
   return (
-    <li className="flex flex-col p-3 bg-card rounded-lg shadow-sm hover:shadow-md transition-all duration-200 group animate-fade-in space-y-2">
+    <li className="flex flex-col p-3 bg-card rounded-lg shadow-sm hover:shadow-md transition-all duration-200 group animate-fade-in space-y-2 text-card-foreground">
        {/* Main Goal Row */}
       <div className="flex items-center space-x-3">
         {/* Checkbox or Subtask Icon */}
@@ -157,8 +157,8 @@ export function GoalItem({
             onClick={!isEditing ? handleEdit : undefined} // Allow editing on click
             className={cn(
               'flex-grow cursor-pointer text-sm transition-colors duration-200',
-              goal.completed && !hasSubtasks ? 'line-through text-muted-foreground' : 'text-foreground', // Apply line-through only if no subtasks and completed
-               goal.completed && hasSubtasks ? 'text-muted-foreground' : 'text-foreground', // Dim text if parent is 'completed' (all subtasks done)
+              goal.completed && !hasSubtasks ? 'line-through text-muted-foreground' : 'text-card-foreground', // Apply line-through only if no subtasks and completed
+               goal.completed && hasSubtasks ? 'text-muted-foreground' : 'text-card-foreground', // Dim text if parent is 'completed' (all subtasks done)
               'hover:text-primary' // Indicate clickability
             )}
           >
@@ -175,13 +175,13 @@ export function GoalItem({
           <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
              {/* Add Subtask Button */}
             <Button variant="ghost" size="icon" onClick={handleAddSubtaskClick} className="h-8 w-8" aria-label="Add subtask">
-              <Plus className="h-4 w-4 text-green-500" />
+              <Plus className="h-4 w-4 text-[hsl(var(--chart-2))]" /> {/* Success Color */}
             </Button>
             <Button variant="ghost" size="icon" onClick={handleEdit} className="h-8 w-8" aria-label="Edit goal">
-              <Edit className="h-4 w-4 text-blue-500" />
+              <Edit className="h-4 w-4 text-primary" /> {/* Primary Color */}
             </Button>
             <Button variant="ghost" size="icon" onClick={() => onDeleteGoal(goal.id)} className="h-8 w-8" aria-label="Delete goal">
-              <Trash2 className="h-4 w-4 text-destructive" />
+              <Trash2 className="h-4 w-4 text-destructive" /> {/* Destructive Color */}
             </Button>
           </div>
         )}
@@ -209,7 +209,7 @@ export function GoalItem({
             aria-label="New subtask input"
           />
           <Button variant="ghost" size="icon" onClick={handleAddSubtaskSubmit} className="h-7 w-7" aria-label="Save subtask">
-            <Save className="h-4 w-4 text-green-500" />
+            <Save className="h-4 w-4 text-[hsl(var(--chart-2))]" /> {/* Success Color */}
           </Button>
            <Button variant="ghost" size="icon" onClick={handleCancelAddSubtask} className="h-7 w-7" aria-label="Cancel adding subtask">
             <X className="h-4 w-4 text-muted-foreground" />
@@ -252,3 +252,4 @@ export function GoalItem({
     </li>
   );
 }
+```

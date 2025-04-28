@@ -1,4 +1,4 @@
-'use client';
+{'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { generateMotivationalQuote } from '@/ai/flows/motivational-quote';
@@ -424,8 +424,8 @@ export default function Home() {
         </Button>
       </header>
 
-      <Card className="mb-6 md:mb-8 shadow-md transition-shadow duration-300">
-        <CardContent className="p-4 text-center">
+      <Card className="mb-6 md:mb-8 shadow-md transition-shadow duration-300 bg-card">
+        <CardContent className="p-4 text-center text-card-foreground">
           {isLoadingQuote ? (
             <p className="italic text-muted-foreground">Loading quote...</p>
           ) : motivationalQuote ? (
@@ -446,16 +446,16 @@ export default function Home() {
       <AddGoalForm onAddGoal={addGoal} />
 
       <div className="mt-6 md:mt-8">
-        <h2 className="text-xl font-semibold mb-2">Progress</h2>
+        <h2 className="text-xl font-semibold mb-2 text-secondary-foreground">Progress</h2>
         <Progress value={progress} className="w-full h-3 mb-4" />
         <p className="text-sm text-muted-foreground text-right">{progress}% Complete</p>
       </div>
 
 
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-        <Card className="shadow-md transition-shadow duration-300">
+        <Card className="shadow-md transition-shadow duration-300 bg-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-card-foreground">
               <Circle className="h-5 w-5 text-primary" /> Today's Goals
             </CardTitle>
           </CardHeader>
@@ -477,10 +477,11 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-md transition-shadow duration-300">
+        <Card className="shadow-md transition-shadow duration-300 bg-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-500" /> Completed Goals
+            <CardTitle className="flex items-center gap-2 text-card-foreground">
+              {/* Use text-green-500 equivalent based on theme */}
+              <CheckCircle className="h-5 w-5 text-[hsl(var(--chart-2))]" /> Completed Goals
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -511,3 +512,4 @@ export default function Home() {
     </div>
   );
 }
+```
