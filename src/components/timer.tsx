@@ -47,7 +47,8 @@ export function Timer() {
 
     // Initialize Audio only on the client after mount
     try {
-        audioRef.current = new Audio('/sounds/victory.mp3'); // Ensure you have this audio file in public/sounds
+        // Sound Effect by <a href="https://pixabay.com/users/u_ss015dykrt-26759154/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=146260">u_ss015dykrt</a> from <a href="https://pixabay.com/sound-effects//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=146260">Pixabay</a>
+        audioRef.current = new Audio('/sounds/victory.mp3');
         audioRef.current.preload = 'auto'; // Preload the audio
     } catch (error) {
          console.error("Failed to initialize Audio:", error);
@@ -80,7 +81,7 @@ export function Timer() {
       timerRef.current = setInterval(() => {
         setSecondsRemaining((prev) => prev - 1);
       }, 1000);
-    } else if (secondsRemaining === 0 && isActive) {
+    } else if (secondsRemaining <= 0 && isActive) { // Check for <= 0 to be safe
        if (timerRef.current) clearInterval(timerRef.current);
        setIsActive(false);
        // Play victory sound safely only if audio is ready
@@ -91,8 +92,8 @@ export function Timer() {
         title: "Time's up!",
         description: "Great focus session completed!",
       });
-      // Optionally reset timer automatically after completion
-      // resetTimer(); // Uncomment to auto-reset
+      // Reset timer automatically after completion
+      resetTimer();
     } else {
        // Clear interval if timer becomes inactive or seconds hit 0 (redundant check added for safety)
        if (timerRef.current) clearInterval(timerRef.current);
@@ -179,7 +180,7 @@ export function Timer() {
            {/* Icon logic: Show Pause if active, otherwise show Play */}
            {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
            {/* Text logic: Show Pause if active. If inactive, show Start (even if time is 0, reset handles this) */}
-           <span className="ml-2">{isActive ? 'Pause' : secondsRemaining === 0 ? 'Start' : 'Start'}</span>
+           <span className="ml-2">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
         <Button onClick={resetTimer} variant="outline" size="lg">
           <RotateCcw className="h-6 w-6" />
