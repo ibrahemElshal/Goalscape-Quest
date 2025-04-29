@@ -5,14 +5,15 @@ import { generateMotivationalQuote } from '@/ai/flows/motivational-quote';
 import type { Quote } from '@/services/quote';
 import { GoalList } from '@/components/goal-list';
 import { AddGoalForm } from '@/components/add-goal-form';
-import { Timer } from '@/components/timer'; // Import the Timer component
+import { Timer } from '@/components/timer';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award } from 'lucide-react'; // Added Award icon
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
+import { cn } from '@/lib/utils';
 
 export default function Home() {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -23,18 +24,15 @@ export default function Home() {
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [progress, setProgress] = useState(0);
   const [showResetDialog, setShowResetDialog] = useState(false);
-  const [isMounted, setIsMounted] = useState(false); // State to track component mount
-  // Removed lastVisitDate state as it's only used locally in useEffect
+  const [isMounted, setIsMounted] = useState(false);
   const { theme, setTheme } = useTheme();
 
-  // Handle mounting state for hydration fix
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   // Load data from localStorage on initial render
   useEffect(() => {
-    // Guard against running localStorage logic on the server
     if (typeof window === 'undefined') {
       return;
     }
@@ -59,29 +57,21 @@ export default function Home() {
       }
     } catch (error) {
         console.error("Error parsing goals from localStorage:", error);
-        // Optionally clear corrupted data
         localStorage.removeItem('goals');
         localStorage.removeItem('completedGoals');
     }
-    // Initialize progress based on loaded goals
     updateProgress(loadedGoals, loadedCompletedGoals);
-
 
     const today = new Date().toDateString();
 
-    // Check for daily reset
     if (storedLastVisit && storedLastVisit !== today) {
       setShowResetDialog(true);
     } else {
-      // Only update lastVisitDate if it's not the first visit of the day
-      // Or if it's the very first visit ever
        if (!storedLastVisit || storedLastVisit === today) {
          localStorage.setItem('lastVisitDate', today);
        }
     }
 
-
-    // Fetch or load quote
     let parsedQuote: Quote | null = null;
     try {
         if (storedQuote && storedQuoteDate === today) {
@@ -100,11 +90,10 @@ export default function Home() {
       fetchQuote();
     }
      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []);
 
   // Update localStorage whenever goals change
   useEffect(() => {
-     // Guard against running localStorage logic on the server
     if (typeof window === 'undefined') {
       return;
     }
@@ -119,7 +108,6 @@ export default function Home() {
 
   // Update localStorage whenever completed goals change
   useEffect(() => {
-     // Guard against running localStorage logic on the server
     if (typeof window === 'undefined') {
       return;
     }
@@ -132,7 +120,6 @@ export default function Home() {
      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completedGoals]);
 
-  // Fetch motivational quote
   const fetchQuote = useCallback(async () => {
     setIsLoadingQuote(true);
     try {
@@ -148,7 +135,6 @@ export default function Home() {
       }
     } catch (error) {
       console.error('Error fetching motivational quote:', error);
-      // Use a default quote in case of error
       setMotivationalQuote({
         text: 'Keep pushing forward!',
         author: 'Goalscape',
@@ -158,7 +144,6 @@ export default function Home() {
     }
   }, []);
 
-  // Update progress bar
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
     let totalItems = 0;
     let completedItems = 0;
@@ -167,13 +152,11 @@ export default function Home() {
       goalList.forEach(goal => {
         if (goal.subtasks && goal.subtasks.length > 0) {
           totalItems += goal.subtasks.length;
-          // Only count completed subtasks if specified (for the completed list)
           if (countCompleted) {
              completedItems += goal.subtasks.filter(st => st.completed).length;
           }
         } else {
           totalItems += 1;
-           // Only count completed goals if specified (for the completed list)
            if (countCompleted && goal.completed) {
              completedItems += 1;
            }
@@ -181,33 +164,26 @@ export default function Home() {
       });
     };
 
-    countItems(currentGoals); // Count all items in today's list
-    countItems(currentCompletedGoals, true); // Count all items in completed list, marking completed ones
+    countItems(currentGoals);
+    countItems(currentCompletedGoals, true);
 
-
-    // Recalculate completed items across *both* lists based on *actual* completion status
-    // This ensures progress reflects toggling items back and forth.
     completedItems = 0;
      [...currentGoals, ...currentCompletedGoals].forEach(goal => {
         if (goal.subtasks && goal.subtasks.length > 0) {
-          // Count completed subtasks regardless of which list the parent is in
           completedItems += goal.subtasks.filter(st => st.completed).length;
         } else if (goal.completed) {
-           // Count completed parent goals (without subtasks) regardless of which list they are in
           completedItems += 1;
         }
       });
 
-
     if (totalItems === 0) {
       setProgress(0);
     } else {
-       // Ensure progress is between 0 and 100
        const newProgress = Math.min(100, Math.max(0, Math.round((completedItems / totalItems) * 100)));
        setProgress(newProgress);
     }
 
-  }, []); // Removed completedGoals from dependency list as it's passed directly
+  }, []);
 
 
   // --- Goal Management Functions ---
@@ -225,13 +201,11 @@ export default function Home() {
     let goalToMove: Goal | undefined;
     let sourceListType: 'today' | 'completed' | undefined;
 
-    // Find goal in today's list
     const todayGoal = goals.find((goal) => goal.id === id);
     if (todayGoal) {
       goalToMove = { ...todayGoal };
       sourceListType = 'today';
     } else {
-      // Find goal in completed list
       const completedGoal = completedGoals.find((goal) => goal.id === id);
       if (completedGoal) {
         goalToMove = { ...completedGoal };
@@ -239,27 +213,23 @@ export default function Home() {
       }
     }
 
-    if (!goalToMove || !sourceListType) return; // Goal not found
+    if (!goalToMove || !sourceListType) return;
 
     const isCompleting = sourceListType === 'today';
     goalToMove.completed = isCompleting;
 
-    // Toggle all subtasks based on parent goal's new status
     if (goalToMove.subtasks) {
       goalToMove.subtasks = goalToMove.subtasks.map(st => ({ ...st, completed: isCompleting }));
     }
 
     if (isCompleting) {
-      // Move from today to completed
       setGoals(prev => prev.filter((goal) => goal.id !== id));
       setCompletedGoals(prev => [goalToMove!, ...prev]);
     } else {
-      // Move from completed to today
       setCompletedGoals(prev => prev.filter((goal) => goal.id !== id));
       setGoals(prev => [goalToMove!, ...prev]);
     }
   };
-
 
   const deleteGoal = (id: string, listType: 'today' | 'completed') => {
     if (listType === 'today') {
@@ -282,41 +252,33 @@ export default function Home() {
     }
   };
 
-
   // --- Subtask Management Functions ---
-
   const addSubtask = (goalId: string, text: string) => {
      const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false };
 
      const updateGoalWithSubtask = (goal: Goal): Goal => {
          if (goal.id === goalId) {
              const updatedSubtasks = [...(goal.subtasks || []), newSubtask];
-             // Parent is now incomplete because a new (incomplete) subtask was added
              const parentCompleted = false;
              return { ...goal, subtasks: updatedSubtasks, completed: parentCompleted };
          }
          return goal;
      };
 
-     // Update goals in both potential lists
      const updatedGoals = goals.map(updateGoalWithSubtask);
      const updatedCompletedGoals = completedGoals.map(updateGoalWithSubtask);
 
-     // Find the parent goal in either list *after* update attempt
      let parentGoal = updatedGoals.find(g => g.id === goalId);
      const parentWasInCompleted = completedGoals.some(g => g.id === goalId);
 
      if (parentWasInCompleted && parentGoal) {
-         // If the parent was in the completed list, it must move to the today list
          setCompletedGoals(updatedCompletedGoals.filter(g => g.id !== goalId));
          setGoals([parentGoal, ...updatedGoals.filter(g => g.id !== goalId)]);
      } else {
-         // Otherwise, just update the lists state
          setGoals(updatedGoals);
          setCompletedGoals(updatedCompletedGoals);
      }
  };
-
 
  const toggleSubtask = (goalId: string, subtaskId: string) => {
     let affectedGoal: Goal | undefined;
@@ -327,7 +289,6 @@ export default function Home() {
             const updatedSubtasks = goal.subtasks?.map(st =>
                 st.id === subtaskId ? { ...st, completed: !st.completed } : st
             ) || [];
-            // Parent goal is complete only if ALL subtasks are complete
             const allSubtasksCompleted = updatedSubtasks.every(st => st.completed);
             affectedGoal = { ...goal, subtasks: updatedSubtasks, completed: allSubtasksCompleted };
             return affectedGoal;
@@ -335,44 +296,30 @@ export default function Home() {
         return goal;
     };
 
-    // Check which list the goal is currently in
     if (goals.some(g => g.id === goalId)) {
         wasInTodayList = true;
         setGoals(prevGoals => prevGoals.map(updateGoal));
-        // Note: We don't map completedGoals here if found in goals
     } else if (completedGoals.some(g => g.id === goalId)) {
         wasInTodayList = false;
         setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
-         // Note: We don't map goals here if found in completedGoals
     } else {
-        return; // Goal not found in either list
+        return;
     }
 
-    // Use useEffect to handle the list transition *after* state update
-    // We need to wait for the 'affectedGoal' state to be correctly set by the map function
-    // Direct manipulation after setState call might use stale data.
-    // Let's try a direct move approach based on the calculated 'affectedGoal'
-
-     // Need to re-find the goal *after* the state update has potentially happened
     const currentGoals = goals.map(g => g.id === goalId ? updateGoal(g) : g);
     const currentCompletedGoals = completedGoals.map(g => g.id === goalId ? updateGoal(g) : g);
     affectedGoal = currentGoals.find(g => g.id === goalId) || currentCompletedGoals.find(g => g.id === goalId);
 
-
     if (affectedGoal) {
-        // Determine if the goal *should* be in the today list based on its new completion status
         const shouldBeInTodayList = !affectedGoal.completed;
 
         if (shouldBeInTodayList && !wasInTodayList) {
-            // Move from completed to today
             setCompletedGoals(currentCompletedGoals.filter(g => g.id !== goalId));
-            setGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]); // Add updated goal
+            setGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
         } else if (!shouldBeInTodayList && wasInTodayList) {
-            // Move from today to completed
             setGoals(currentGoals.filter(g => g.id !== goalId));
-            setCompletedGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]); // Add updated goal
+            setCompletedGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
         } else {
-           // Goal stays in its current list, just ensure the state is updated
            if (wasInTodayList) {
                setGoals(currentGoals);
            } else {
@@ -382,7 +329,6 @@ export default function Home() {
     }
 };
 
-
  const deleteSubtask = (goalId: string, subtaskId: string) => {
       let affectedGoal: Goal | undefined;
       let wasInTodayList = false;
@@ -391,10 +337,8 @@ export default function Home() {
          if (goal.id === goalId) {
              const updatedSubtasks = goal.subtasks?.filter(st => st.id !== subtaskId) || [];
              const hasSubtasks = updatedSubtasks.length > 0;
-             // Parent is complete if it has subtasks and all are complete,
-             // OR if it has no subtasks left AND it was originally in the completed list.
-              const allRemainingSubtasksCompleted = hasSubtasks ? updatedSubtasks.every(st => st.completed) : false;
-             const parentCompleted = hasSubtasks ? allRemainingSubtasksCompleted : goal.completed; // Keep original status if no subtasks left
+             const allRemainingSubtasksCompleted = hasSubtasks ? updatedSubtasks.every(st => st.completed) : false;
+             const parentCompleted = hasSubtasks ? allRemainingSubtasksCompleted : goal.completed;
 
              affectedGoal = { ...goal, subtasks: updatedSubtasks, completed: parentCompleted };
              return affectedGoal;
@@ -402,7 +346,6 @@ export default function Home() {
          return goal;
      };
 
-      // Check which list the goal is currently in
     if (goals.some(g => g.id === goalId)) {
         wasInTodayList = true;
         setGoals(prevGoals => prevGoals.map(updateGoal));
@@ -410,33 +353,27 @@ export default function Home() {
         wasInTodayList = false;
         setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
     } else {
-        return; // Goal not found
+        return;
     }
 
-     // Re-find the goal *after* the state update has potentially happened
     const currentGoals = goals.map(g => g.id === goalId ? updateGoal(g) : g);
     const currentCompletedGoals = completedGoals.map(g => g.id === goalId ? updateGoal(g) : g);
     affectedGoal = currentGoals.find(g => g.id === goalId) || currentCompletedGoals.find(g => g.id === goalId);
 
      if (affectedGoal) {
         const hasSubtasks = affectedGoal.subtasks && affectedGoal.subtasks.length > 0;
-         // Parent is complete if it has remaining subtasks and they are all complete
         const isNowComplete = hasSubtasks && affectedGoal.subtasks.every(st => st.completed);
-        affectedGoal.completed = isNowComplete; // Update completion status based *only* on remaining subtasks
+        affectedGoal.completed = isNowComplete;
 
         const shouldBeInTodayList = !affectedGoal.completed;
 
-
         if (shouldBeInTodayList && !wasInTodayList) {
-            // Move from completed to today
             setCompletedGoals(currentCompletedGoals.filter(g => g.id !== goalId));
             setGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
         } else if (!shouldBeInTodayList && wasInTodayList) {
-             // Move from today to completed
              setGoals(currentGoals.filter(g => g.id !== goalId));
              setCompletedGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
         } else {
-           // Goal stays in its current list, ensure state is updated
            if (wasInTodayList) {
                setGoals(currentGoals);
            } else {
@@ -460,10 +397,8 @@ export default function Home() {
      setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
  };
 
-
   // --- Daily reset actions ---
   const handleReviewGoals = () => {
-    // Move *all* completed goals back to today's list, marking them and their subtasks as incomplete
     const goalsToReview = completedGoals.map(goal => ({
       ...goal,
       completed: false,
@@ -473,61 +408,68 @@ export default function Home() {
     setCompletedGoals([]);
     setShowResetDialog(false);
     if (typeof window !== 'undefined') {
-        localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
+        localStorage.setItem('lastVisitDate', new Date().toDateString());
     }
   };
 
   const handleClearGoals = () => {
-    setCompletedGoals([]); // Only clear the completed list
+    setCompletedGoals([]);
     setShowResetDialog(false);
      if (typeof window !== 'undefined') {
-        localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
+        localStorage.setItem('lastVisitDate', new Date().toDateString());
     }
   };
 
   const handleKeepGoals = () => {
-    // Keep completed goals as they are
     setShowResetDialog(false);
      if (typeof window !== 'undefined') {
-        localStorage.setItem('lastVisitDate', new Date().toDateString()); // Update visit date
+        localStorage.setItem('lastVisitDate', new Date().toDateString());
      }
   };
 
-
-  // Render null or a placeholder during server render / initial client render before mount
   const renderThemeToggle = () => {
     if (!isMounted) {
-      // Return a placeholder matching the button size to prevent layout shifts
       return <div className="h-5 w-5" />;
     }
-    // Once mounted, determine the current theme and render the correct icon
-    return theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />;
+    return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
+  };
+
+  // Calculate progress bar color based on percentage
+  const getProgressBarColor = (value: number): string => {
+    if (value < 33) return 'bg-destructive'; // Red
+    if (value < 66) return 'bg-[hsl(var(--warning))]'; // Orange/Yellow
+    return 'bg-[hsl(var(--success))]'; // Green
   };
 
 
   return (
-    <div className="min-h-screen flex flex-col p-4 md:p-8 bg-background text-foreground transition-colors duration-300">
-      <header className="flex justify-between items-center mb-6 md:mb-10">
-        <h1 className="text-3xl md:text-4xl font-bold text-primary">Goalscape</h1>
+    <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary text-foreground transition-colors duration-300">
+      {/* Header with a slightly bolder look */}
+      <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary pb-3">
+        <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2">
+          <Star className="h-6 w-6 text-accent animate-pulse" /> Goalscape Quest
+        </h1>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           aria-label="Toggle theme"
+          className="rounded-full hover:bg-accent/20 transition-colors"
         >
-           {renderThemeToggle()} {/* Use the conditional rendering function */}
+           {renderThemeToggle()}
         </Button>
       </header>
 
-      <Card className="mb-6 md:mb-8 shadow-md transition-shadow duration-300 bg-card">
+      {/* Motivational Quote Card - Styled like a notification/quest update */}
+      <Card className="mb-6 md:mb-8 shadow-lg border-l-4 border-accent transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
         <CardContent className="p-4 text-center text-card-foreground">
           {isLoadingQuote ? (
-            <p className="italic text-muted-foreground">Loading quote...</p>
+            <p className="italic text-muted-foreground animate-pulse">Fetching inspiration...</p>
           ) : motivationalQuote ? (
             <>
-              <p className="italic text-lg mb-1">"{motivationalQuote.text}"</p>
+              <p className="italic text-lg mb-1 font-medium">"{motivationalQuote.text}"</p>
               {motivationalQuote.author && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground font-semibold">
                   - {motivationalQuote.author}
                 </p>
               )}
@@ -538,13 +480,14 @@ export default function Home() {
         </CardContent>
       </Card>
 
+      {/* Add Goal Form - More engaging input */}
       <AddGoalForm onAddGoal={addGoal} />
 
-      {/* Timer Section */}
-      <Card className="my-6 md:my-8 shadow-md transition-shadow duration-300 bg-card">
+      {/* Timer Section - Styled like a power-up or ability cooldown */}
+      <Card className="my-6 md:my-8 shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-card-foreground">
-            <TimerIcon className="h-5 w-5 text-accent" /> Focus Timer
+          <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+            <TimerIcon className="h-6 w-6 text-primary animate-spin-slow" /> Focus Zone Timer
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -552,18 +495,29 @@ export default function Home() {
         </CardContent>
       </Card>
 
-      <div className="mt-6 md:mt-8">
-        <h2 className="text-xl font-semibold mb-2 text-secondary-foreground">Progress</h2>
-        <Progress value={progress} className="w-full h-3 mb-4" />
-        <p className="text-sm text-muted-foreground text-right">{progress}% Complete</p>
-      </div>
+      {/* Progress Section - Styled like an XP bar */}
+       <div className="mt-6 md:mt-8 p-4 bg-card rounded-lg shadow-md border border-border">
+           <h2 className="text-xl font-semibold mb-3 text-secondary-foreground flex items-center gap-2">
+             <Award className="h-5 w-5 text-accent" /> Daily Quest Progress
+           </h2>
+           <div className="flex items-center gap-4">
+             <Progress
+                value={progress}
+                className="w-full h-4 bg-muted rounded-full overflow-hidden border border-border"
+                indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(progress))}
+             />
+             <span className="text-lg font-bold text-primary tabular-nums">{progress}%</span>
+           </div>
+       </div>
 
 
+      {/* Goal Lists - Styled like quest logs */}
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-        <Card className="shadow-md transition-shadow duration-300 bg-card">
+        {/* Today's Goals Card */}
+        <Card className="shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:-translate-y-1">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-card-foreground">
-              <Circle className="h-5 w-5 text-primary" /> Today's Goals
+            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+              <Circle className="h-5 w-5 text-primary animate-pulse" /> Active Quests (Today)
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -579,16 +533,16 @@ export default function Home() {
               listType="today"
             />
              {goals.length === 0 && (
-              <p className="text-muted-foreground italic text-center py-4">No goals for today yet. Add some!</p>
+              <p className="text-muted-foreground italic text-center py-4">No active quests. Add a new challenge!</p>
             )}
           </CardContent>
         </Card>
 
-        <Card className="shadow-md transition-shadow duration-300 bg-card">
+        {/* Completed Goals Card */}
+        <Card className="shadow-lg border-l-4 border-[hsl(var(--success))] transition-shadow duration-300 bg-card transform hover:-translate-y-1">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-card-foreground">
-              {/* Use text-green-500 equivalent based on theme */}
-              <CheckCircle className="h-5 w-5 text-[hsl(var(--chart-2))]" /> Completed Goals
+            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+              <CheckCircle className="h-5 w-5 text-[hsl(var(--success))]" /> Completed Quests
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -604,7 +558,7 @@ export default function Home() {
               listType="completed"
             />
              {completedGoals.length === 0 && (
-              <p className="text-muted-foreground italic text-center py-4">No completed goals today.</p>
+              <p className="text-muted-foreground italic text-center py-4">No quests completed yet today.</p>
             )}
           </CardContent>
         </Card>
@@ -616,6 +570,24 @@ export default function Home() {
         onClear={handleClearGoals}
         onKeep={handleKeepGoals}
       />
+
+      {/* Add subtle animation styles */}
+       <style jsx>{`
+         @keyframes spin-slow {
+           from { transform: rotate(0deg); }
+           to { transform: rotate(360deg); }
+         }
+         .animate-spin-slow {
+           animation: spin-slow 5s linear infinite;
+         }
+         @keyframes pulse {
+           0%, 100% { opacity: 1; transform: scale(1); }
+           50% { opacity: 0.7; transform: scale(1.1); }
+         }
+         .animate-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+         }
+       `}</style>
     </div>
   );
 }

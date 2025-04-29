@@ -20,13 +20,16 @@ const Progress = React.forwardRef<
     ref={ref}
     className={cn(
       "relative h-4 w-full overflow-hidden rounded-full bg-secondary", // Base styling for the root element
-      className
+      className // Allow overriding root styles
     )}
     {...props}
   >
     {/* Apply custom classes and styles directly to the Indicator */}
     <ProgressPrimitive.Indicator
-      className={cn("h-full w-full flex-1 bg-primary transition-all duration-500 ease-linear", indicatorClassName)} // Default indicator styles + custom classes, added duration
+      className={cn(
+          "h-full w-full flex-1 bg-primary transition-all", // Default indicator styles
+          indicatorClassName // Allow overriding indicator class
+        )}
       style={{ transform: `translateX(-${100 - (value || 0)}%)`, ...indicatorStyle }} // Default transform + custom inline styles
     />
   </ProgressPrimitive.Root>

@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2 } from 'lucide-react'; // Added ListRestart, Trash2
+import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass } from 'lucide-react'; // Added Zap, Hourglass
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -19,8 +19,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ScrollArea } from '@/components/ui/scroll-area'; // Import ScrollArea
-import { Separator } from '@/components/ui/separator'; // Import Separator
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils'; // Import cn utility
 
 // Define Pause History Entry Type
 interface PauseEntry {
@@ -35,17 +36,20 @@ const formatTime = (seconds: number): string => {
   return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
-// Helper function to interpolate color from red (0) to green (120) HSL hue
+// Helper function to interpolate color from red (hue 0) to green (hue 120)
 const interpolateColor = (progressRatio: number): string => {
     const p = Math.max(0, Math.min(1, progressRatio));
-    const hue = p * 120;
-    const saturation = 70;
-    const lightness = 50;
+    const hue = p * 120; // Hue ranges from 0 (red) to 120 (green)
+    // Use theme variables for saturation/lightness if possible, otherwise fallback
+    // Using fixed values for more consistent game-like feel
+    const saturation = 80;
+    const lightness = 55;
     return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
 
+
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
-const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory'; // New key for pause history
+const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
 
 export function Timer() {
   const [initialMinutes, setInitialMinutes] = useState<number>(25);
@@ -54,8 +58,8 @@ export function Timer() {
   const [progress, setProgress] = useState<number>(0);
   const [sessionCount, setSessionCount] = useState<number>(0);
   const [showPauseDialog, setShowPauseDialog] = useState<boolean>(false);
-  const [pauseReason, setPauseReason] = useState<string>(''); // State for pause reason input
-  const [pauseHistory, setPauseHistory] = useState<PauseEntry[]>([]); // State for pause history
+  const [pauseReason, setPauseReason] = useState<string>('');
+  const [pauseHistory, setPauseHistory] = useState<PauseEntry[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
@@ -69,26 +73,23 @@ export function Timer() {
 
     // Load data from localStorage
     if (typeof window !== 'undefined') {
-        // Load session count
         const storedCount = localStorage.getItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
         if (storedCount) {
             setSessionCount(parseInt(storedCount, 10));
         }
-        // Load pause history
         const storedHistory = localStorage.getItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
         if (storedHistory) {
             try {
                 const parsedHistory = JSON.parse(storedHistory);
-                 // Basic validation: Check if it's an array
                 if (Array.isArray(parsedHistory)) {
                     setPauseHistory(parsedHistory);
                 } else {
                      console.warn("Invalid pause history format in localStorage.");
-                     localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY); // Clear invalid data
+                     localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
                 }
             } catch (error) {
                 console.error("Error parsing pause history from localStorage:", error);
-                localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY); // Clear corrupted data
+                localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
             }
         }
     }
@@ -105,7 +106,7 @@ export function Timer() {
      return () => {
         if (timerRef.current) clearInterval(timerRef.current);
      };
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []);
 
   // Save pause history to localStorage whenever it changes
   useEffect(() => {
@@ -125,7 +126,7 @@ export function Timer() {
     setIsActive(false);
     setSecondsRemaining(initialMinutes * 60);
     setProgress(0);
-  }, [initialMinutes]); // Dependency: initialMinutes
+  }, [initialMinutes]);
 
 
   // Timer logic
@@ -152,13 +153,15 @@ export function Timer() {
            audioRef.current.play().catch(error => console.error("Audio play failed:", error));
        }
        toast({
-        title: "Time's up!",
-        description: "Great focus session completed!",
+        title: "Focus Zone Complete!",
+        description: "Quest accomplished! +1 Focus Point.", // Game-like toast
+        variant: "default", // Use success variant if available or style default
       });
 
+       // Reset after a short delay to allow toast/sound
        setTimeout(() => {
             resetTimer();
-        }, 500);
+        }, 1500); // Slightly longer delay
 
     } else {
        if (timerRef.current) clearInterval(timerRef.current);
@@ -191,33 +194,28 @@ export function Timer() {
     }
 
     if (isActive) {
-        setShowPauseDialog(true); // Show reason dialog
+        setShowPauseDialog(true); // Show confirmation/reason dialog
     } else {
         setIsActive(true); // Start timer
+        toast({ title: "Focus Zone Activated!", description: `Commencing ${initialMinutes}-minute quest.`, variant: "default" });
     }
   };
 
   // Confirm pause and record reason
   const confirmPause = () => {
-      // Optional: Add validation for reason if needed
-      // if (!pauseReason.trim()) {
-      //   toast({ title: "Please enter a reason for pausing.", variant: "destructive"});
-      //   return;
-      // }
-
       const newPause: PauseEntry = {
           timestamp: new Date().toISOString(),
-          reason: pauseReason.trim() || "No reason provided" // Default reason if empty
+          reason: pauseReason.trim() || "Taking a short break" // Default reason
       };
-      setPauseHistory(prev => [newPause, ...prev]); // Add to history (newest first)
-      setIsActive(false); // Pause the timer
-      setPauseReason(''); // Clear the input field
-      setShowPauseDialog(false); // Close the dialog
-      toast({ title: "Session paused.", description: `Reason: ${newPause.reason}` });
+      setPauseHistory(prev => [newPause, ...prev]);
+      setIsActive(false);
+      setPauseReason('');
+      setShowPauseDialog(false);
+      toast({ title: "Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
   };
 
   const cancelPause = () => {
-      setPauseReason(''); // Clear reason if cancelled
+      setPauseReason('');
       setShowPauseDialog(false);
   };
 
@@ -230,7 +228,7 @@ export function Timer() {
            setProgress(0);
        }
     } else if (event.target.value === '') {
-        setInitialMinutes(1);
+        setInitialMinutes(1); // Minimum 1 minute
         if (!isActive) {
            setSecondsRemaining(60);
             setProgress(0);
@@ -243,98 +241,108 @@ export function Timer() {
        if (typeof window !== 'undefined') {
            localStorage.removeItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
        }
-       toast({ title: "Session count reset." });
+       toast({ title: "Focus Point count reset!" });
    };
 
    const clearPauseHistory = () => {
         setPauseHistory([]);
-        // No need to explicitly remove from localStorage here,
-        // the useEffect for pauseHistory will handle it.
-        toast({ title: "Pause history cleared." });
+        toast({ title: "Pause history log cleared." });
    };
 
-
+  // Use the interpolateColor helper for the progress bar indicator
   const progressBarColor = interpolateColor(progress / 100);
 
 
   return (
-    <div className="flex flex-col items-center space-y-4">
-      <div className="text-6xl font-mono font-semibold text-foreground tabular-nums">
-        {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
-      </div>
-      <div className="w-full max-w-md">
+    <div className="flex flex-col items-center space-y-5 p-4 rounded-lg">
+       {/* Timer Display - Larger, more prominent */}
+       <div className="text-7xl font-mono font-bold text-primary tracking-wider tabular-nums shadow-text-glow">
+         {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
+       </div>
+
+       {/* Progress Bar - Thicker, styled */}
+      <div className="w-full max-w-lg px-2">
           <Progress
             value={progress}
-            className="h-4 w-full bg-secondary rounded-full overflow-hidden"
-            indicatorStyle={{ backgroundColor: progressBarColor }}
+            className="h-5 w-full bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" // Thicker bar, added border/shadow
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" // Smooth transition
+            indicatorStyle={{ backgroundColor: progressBarColor }} // Apply dynamic color
            />
        </div>
-      <div className="flex space-x-3 items-center">
-        <Button onClick={handleToggleTimerClick} variant="default" size="lg" disabled={initialMinutes <= 0}>
-           {isActive ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-           <span className="ml-2">{isActive ? 'Pause' : 'Start'}</span>
+
+       {/* Control Buttons - Styled with icons */}
+      <div className="flex space-x-4 items-center mt-2">
+        <Button
+            onClick={handleToggleTimerClick}
+            variant={isActive ? "destructive" : "default"} // Use destructive variant for Pause
+            size="lg"
+            className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" // Rounder, bigger, hover effect
+            disabled={initialMinutes <= 0}>
+           {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2" />} {/* Changed Play to Zap */}
+           <span>{isActive ? 'Pause' : 'Start'}</span>
         </Button>
-        <Button onClick={resetTimer} variant="outline" size="lg">
-          <RotateCcw className="h-6 w-6" />
-           <span className="ml-2">Reset</span>
+        <Button onClick={resetTimer} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32">
+          <RotateCcw className="h-6 w-6 mr-2" />
+           <span>Reset</span>
         </Button>
          <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-12 w-12">
-              <Settings className="h-6 w-6" />
+            <Button variant="ghost" size="icon" className="rounded-full h-12 w-12 shadow-md hover:bg-accent/20 transform hover:rotate-12 transition-transform">
+              <Settings className="h-6 w-6 text-accent" />
                <span className="sr-only">Timer Settings</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-60 p-4"> {/* Increased width */}
+           {/* Settings Popover - Styled */}
+          <PopoverContent className="w-64 p-4 bg-popover rounded-lg shadow-xl border border-border">
             <div className="grid gap-4">
               {/* Timer Duration Settings */}
               <div className="space-y-2">
-                <h4 className="font-medium leading-none">Timer Settings</h4>
+                <h4 className="font-semibold leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={16} /> Timer Settings</h4>
                 <p className="text-sm text-muted-foreground">
-                  Set the timer duration.
+                  Adjust focus quest duration.
                 </p>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="timer-minutes">Duration (minutes)</Label>
+                <Label htmlFor="timer-minutes" className="text-xs font-medium">Duration (minutes)</Label>
                 <Input
                   id="timer-minutes"
                   type="number"
                   min="1"
                   value={initialMinutes}
                   onChange={handleTimeChange}
-                  className="h-8"
+                  className="h-9 bg-input/50 rounded-md"
                   disabled={isActive}
                 />
               </div>
 
-              <Separator />
+              <Separator className="bg-border/50"/>
 
                {/* Session Count Reset */}
               <div className="space-y-2">
-                 <h4 className="font-medium leading-none">Session Data</h4>
-                 <div className="flex items-center justify-between text-sm">
-                   <span>Completed: {sessionCount}</span>
-                   <Button onClick={resetSessionCount} variant="ghost" size="icon" className="h-6 w-6" aria-label="Reset session count" title="Reset session count">
+                 <h4 className="font-medium leading-none text-popover-foreground text-sm">Session Stats</h4>
+                 <div className="flex items-center justify-between text-sm text-muted-foreground">
+                   <span>Focus Points: <span className="font-bold text-success">{sessionCount}</span></span>
+                   <Button onClick={resetSessionCount} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Reset session count" title="Reset session count">
                       <ListRestart className="h-4 w-4" />
                    </Button>
                  </div>
                </div>
 
                {/* Pause History Clear */}
-               <div className="flex items-center justify-between text-sm">
-                 <span>Pause History ({pauseHistory.length})</span>
-                  <Button onClick={clearPauseHistory} variant="ghost" size="icon" className="h-6 w-6" aria-label="Clear pause history" title="Clear pause history" disabled={pauseHistory.length === 0}>
+               <div className="flex items-center justify-between text-sm text-muted-foreground">
+                 <span>Pause Log ({pauseHistory.length})</span>
+                  <Button onClick={clearPauseHistory} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Clear pause history" title="Clear pause history" disabled={pauseHistory.length === 0}>
                        <Trash2 className="h-4 w-4" />
                   </Button>
                </div>
 
                {/* Display Pause History */}
                 {pauseHistory.length > 0 && (
-                  <ScrollArea className="h-[150px] w-full rounded-md border p-2 text-xs">
+                  <ScrollArea className="h-[120px] w-full rounded-md border border-border bg-background/50 p-2 text-xs">
                       {pauseHistory.map((entry, index) => (
-                          <div key={index} className="mb-1 pb-1 border-b last:border-b-0">
-                              <p className="font-medium"> {new Date(entry.timestamp).toLocaleString()}</p>
-                              <p className="text-muted-foreground">Reason: {entry.reason}</p>
+                          <div key={index} className="mb-1 pb-1 border-b border-border/50 last:border-b-0">
+                              <p className="font-medium text-popover-foreground"> {new Date(entry.timestamp).toLocaleTimeString()}</p>
+                              <p className="text-muted-foreground italic">"{entry.reason}"</p>
                           </div>
                       ))}
                   </ScrollArea>
@@ -344,38 +352,47 @@ export function Timer() {
         </Popover>
       </div>
 
-      {/* Pause Reason Dialog */}
+      {/* Pause Reason Dialog - Styled */}
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent className="bg-card border-warning shadow-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-                 <AlertCircle className="h-5 w-5 text-yellow-500" /> Pause Session? {/* Changed icon color */}
+            <AlertDialogTitle className="flex items-center gap-2 text-warning font-semibold">
+                 <AlertCircle className="h-5 w-5" /> Pause Focus Zone?
              </AlertDialogTitle>
-            <AlertDialogDescription>
-              Why are you pausing your focus session? (Optional)
+            <AlertDialogDescription className="text-muted-foreground">
+              Taking a break? Briefly note why (optional). Your focus quest awaits!
             </AlertDialogDescription>
           </AlertDialogHeader>
-           {/* Add Input for Pause Reason */}
+           {/* Input for Pause Reason */}
            <div className="py-2">
                 <Label htmlFor="pause-reason" className="sr-only">Pause Reason</Label>
                 <Input
                   id="pause-reason"
-                  placeholder="Enter reason for pausing..."
+                  placeholder="e.g., Quick stretch, coffee break..."
                   value={pauseReason}
                   onChange={(e) => setPauseReason(e.target.value)}
-                  className="w-full"
+                  className="w-full bg-input/50 rounded-md"
                 />
            </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={cancelPause}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmPause} className={buttonVariants({ variant: 'default' })}> {/* Changed variant */}
+            <AlertDialogCancel onClick={cancelPause} className="rounded-full">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPause} className={cn(buttonVariants({ variant: 'destructive' }), "rounded-full")}>
                 Confirm Pause
              </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Add Text Glow Style */}
+       <style jsx>{`
+        .shadow-text-glow {
+            text-shadow: 0 0 8px hsla(var(--primary), 0.5), 0 0 16px hsla(var(--primary), 0.3);
+        }
+        .dark .shadow-text-glow {
+             text-shadow: 0 0 10px hsla(var(--primary), 0.7), 0 0 20px hsla(var(--primary), 0.4);
+        }
+       `}</style>
     </div>
   );
 }
-
     
