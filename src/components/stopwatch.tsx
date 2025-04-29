@@ -4,10 +4,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Play, Pause, RotateCcw, Flag, Trash2, Timer as TimerIcon } from 'lucide-react'; // Renamed imported Timer icon
+import { Play, Pause, RotateCcw, Flag, Timer as TimerIcon } from 'lucide-react'; // Removed Trash2 - laps handled differently now
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { formatMilliseconds } from '@/lib/utils'; // Import formatting function
 
 // Type for Lap entries
 interface Lap {
@@ -16,109 +17,129 @@ interface Lap {
     totalTime: number; // in milliseconds
 }
 
-// Helper to format milliseconds to HH:MM:SS.ms
-const formatMilliseconds = (ms: number): string => {
-    const totalSeconds = Math.floor(ms / 1000);
-    const milliseconds = Math.floor((ms % 1000) / 10); // Get two digits for milliseconds
-    const seconds = totalSeconds % 60;
-    const totalMinutes = Math.floor(totalSeconds / 60);
-    const minutes = totalMinutes % 60;
-    const hours = Math.floor(totalMinutes / 60);
-
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(2, '0')}`;
-};
-
 const LOCAL_STORAGE_STOPWATCH_LAPS = 'stopwatchLaps';
 const LOCAL_STORAGE_STOPWATCH_TIME = 'stopwatchTime';
 const LOCAL_STORAGE_STOPWATCH_ACTIVE = 'stopwatchActive';
+const LOCAL_STORAGE_STOPWATCH_START_TIME = 'stopwatchStartTime';
+const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime'; // Track when it was paused
 
 
-export function Stopwatch() {
+interface StopwatchProps {
+    /** Callback function triggered when the stopwatch is stopped (paused or reset). Passes the elapsed time in ms. */
+    onStop?: (elapsedTimeMs: number) => void;
+}
+
+
+export function Stopwatch({ onStop }: StopwatchProps) {
     const [time, setTime] = useState<number>(0); // Time in milliseconds
     const [isActive, setIsActive] = useState<boolean>(false);
     const [laps, setLaps] = useState<Lap[]>([]);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
-    const startTimeRef = useRef<number>(0);
-    const lastLapTimeRef = useRef<number>(0);
+    const startTimeRef = useRef<number>(0); // Stores the timestamp when the timer last started/resumed
+    const lastLapTimeRef = useRef<number>(0); // Stores the total time at the last lap
     const [isMounted, setIsMounted] = useState(false);
     const { toast } = useToast();
 
     // Handle client-side mount and load state
     useEffect(() => {
         setIsMounted(true);
-        if (typeof window !== 'undefined') {
-            const storedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_TIME);
-            const storedActive = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
-            const storedLaps = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LAPS);
+        if (typeof window === 'undefined') return;
 
-            if (storedTime) {
-                const parsedTime = parseInt(storedTime, 10);
-                if (!isNaN(parsedTime)) {
-                    setTime(parsedTime);
-                }
+        const storedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_TIME);
+        const storedActive = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
+        const storedLaps = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LAPS);
+        const storedStartTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
+        const storedPausedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
+
+        let initialTime = 0;
+        if (storedTime) {
+            const parsedTime = parseInt(storedTime, 10);
+            if (!isNaN(parsedTime)) {
+                initialTime = parsedTime;
             }
-            if (storedActive === 'true') {
-                 // Recalculate time based on stored start time if it was active
-                const storedStartTime = localStorage.getItem('stopwatchStartTime');
-                const storedPausedTime = localStorage.getItem('stopwatchPausedTime');
-                if (storedStartTime && storedPausedTime) {
-                    const elapsedSincePause = Date.now() - parseInt(storedPausedTime, 10);
-                    const previousTime = parseInt(storedTime || '0', 10);
-                    setTime(previousTime + elapsedSincePause);
-                    startTimeRef.current = Date.now() - (previousTime + elapsedSincePause); // Adjust start time
-                    setIsActive(true); // Start the interval
-                } else {
-                    // Fallback if pause/start times aren't stored correctly
-                    setIsActive(false);
-                }
-
-            } else {
-                 setIsActive(false);
-            }
-
-             if (storedLaps) {
-                 try {
-                    const parsedLaps = JSON.parse(storedLaps);
-                    if (Array.isArray(parsedLaps)) {
-                        setLaps(parsedLaps);
-                        if (parsedLaps.length > 0) {
-                            lastLapTimeRef.current = parsedLaps[parsedLaps.length - 1].totalTime;
-                        }
-                    }
-                 } catch (e) {
-                     console.error("Error parsing laps from localStorage", e);
-                     localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
-                 }
-             }
         }
 
-         return () => {
+        let shouldBeActive = storedActive === 'true';
+
+        // If it was stored as active, calculate the time elapsed since it was last paused
+        if (shouldBeActive && storedPausedTime) {
+            const pauseTimestamp = parseInt(storedPausedTime, 10);
+            if (!isNaN(pauseTimestamp)) {
+                 // This means the browser was closed while active. We need to calculate the time elapsed since pause.
+                 // However, typically for a stopwatch, time doesn't accrue offline.
+                 // So, we'll just restore the time it had *when* it was paused.
+                 shouldBeActive = false; // Treat it as paused upon reload
+                 // console.log("Stopwatch was active on close. Restoring paused state.");
+            } else {
+                 shouldBeActive = false; // Invalid pause timestamp, treat as paused
+            }
+        } else if (shouldBeActive && storedStartTime) {
+            // If it was active and has a start time (but no pause time), calculate current time
+            const startTimestamp = parseInt(storedStartTime, 10);
+            if (!isNaN(startTimestamp)) {
+                initialTime = Date.now() - startTimestamp;
+            } else {
+                shouldBeActive = false; // Invalid start timestamp
+            }
+        }
+
+
+        setTime(initialTime);
+        setIsActive(shouldBeActive);
+
+        if (shouldBeActive && storedStartTime) {
+            startTimeRef.current = parseInt(storedStartTime, 10);
+        }
+
+
+        if (storedLaps) {
+            try {
+                const parsedLaps = JSON.parse(storedLaps);
+                if (Array.isArray(parsedLaps)) {
+                    setLaps(parsedLaps);
+                    if (parsedLaps.length > 0) {
+                        // Ensure lastLapTimeRef is correct based on the last lap's total time
+                        lastLapTimeRef.current = parsedLaps.reduce((max, lap) => Math.max(max, lap.totalTime), 0);
+                    } else {
+                        lastLapTimeRef.current = 0;
+                    }
+                }
+            } catch (e) {
+                console.error("Error parsing laps from localStorage", e);
+                localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
+            }
+        }
+
+        // Cleanup interval on unmount
+        return () => {
             if (timerRef.current) clearInterval(timerRef.current);
-         };
-    }, []);
+        };
+    }, []); // Run only on mount
 
     // Stopwatch Interval Logic
     useEffect(() => {
         if (isMounted && isActive) {
-            // If starting fresh or resuming after page load without specific start time logic
-            if (startTimeRef.current === 0 || localStorage.getItem('stopwatchPausedTime')) {
-                 const storedPausedTime = localStorage.getItem('stopwatchPausedTime');
-                 const offset = storedPausedTime ? (Date.now() - parseInt(storedPausedTime, 10)) : 0;
-                 startTimeRef.current = Date.now() - (time - offset);
-                 localStorage.removeItem('stopwatchPausedTime'); // Clear pause time once resumed
+            // If startTimeRef hasn't been set correctly (e.g., after reload), set it now
+             if (startTimeRef.current === 0) {
+               startTimeRef.current = Date.now() - time;
             }
-
 
             timerRef.current = setInterval(() => {
                 setTime(Date.now() - startTimeRef.current);
             }, 10); // Update every 10ms for smoother display
+
+            // Clear paused time when starting
+            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
+
         } else {
             if (timerRef.current) clearInterval(timerRef.current);
-             if (isMounted && !isActive && time > 0) { // Store pause time if paused
-                localStorage.setItem('stopwatchPausedTime', Date.now().toString());
+            // If paused explicitly or implicitly (like on reload), store pause time
+             if (isMounted && !isActive && time > 0) {
+                localStorage.setItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME, Date.now().toString());
              }
         }
 
+        // Cleanup interval when isActive changes or component unmounts
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
@@ -131,17 +152,19 @@ export function Stopwatch() {
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_TIME, time.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_ACTIVE, isActive.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_LAPS, JSON.stringify(laps));
-             if (isActive) {
-                localStorage.setItem('stopwatchStartTime', startTimeRef.current.toString());
-             } else {
-                 localStorage.removeItem('stopwatchStartTime'); // Remove start time if not active
-             }
+            if (isActive) {
+                // Store the definitive start time when active
+                localStorage.setItem(LOCAL_STORAGE_STOPWATCH_START_TIME, startTimeRef.current.toString());
+            } else {
+                // Clear start time if not active
+                localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
+            }
         }
     }, [time, isActive, laps, isMounted]);
 
     const handleStart = useCallback(() => {
          if (!isActive) {
-            startTimeRef.current = Date.now() - time;
+            startTimeRef.current = Date.now() - time; // Calculate start time based on current time
             setIsActive(true);
             toast({ title: "Stopwatch Started", description: "Time is ticking!", variant: "default" });
          }
@@ -152,10 +175,12 @@ export function Stopwatch() {
             setIsActive(false);
              if (timerRef.current) clearInterval(timerRef.current);
              toast({ title: "Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
+             onStop?.(time); // Trigger onStop callback
          }
-    }, [isActive, time, toast]);
+    }, [isActive, time, toast, onStop]);
 
     const handleReset = useCallback(() => {
+        const finalTime = time; // Capture time before resetting
         setIsActive(false);
         setTime(0);
         setLaps([]);
@@ -167,14 +192,17 @@ export function Stopwatch() {
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
-            localStorage.removeItem('stopwatchStartTime');
-            localStorage.removeItem('stopwatchPausedTime');
+            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
+            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         }
         toast({ title: "Stopwatch Reset", description: "Ready for a new run!" });
-    }, [toast]);
+        if (finalTime > 0) { // Only trigger onStop if time actually elapsed
+            onStop?.(finalTime);
+        }
+    }, [toast, onStop, time]); // Include time in dependencies for finalTime capture
 
      const handleLap = useCallback(() => {
-        if (!isActive) return; // Can only lap while running
+        if (!isActive || time === 0) return; // Can only lap while running and after time > 0
 
         const currentTotalTime = time;
         const lapTime = currentTotalTime - lastLapTimeRef.current;
@@ -209,11 +237,11 @@ export function Stopwatch() {
                         <span>Pause</span>
                     </Button>
                 )}
-                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={!isActive && time === 0}>
+                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={!isActive || time === 0}>
                     <Flag className="h-6 w-6 mr-2" />
                     <span>Lap</span>
                 </Button>
-                <Button onClick={handleReset} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={!isActive && time === 0}>
+                <Button onClick={handleReset} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={time === 0 && !isActive}>
                     <RotateCcw className="h-6 w-6 mr-2" />
                     <span>Reset</span>
                 </Button>
@@ -228,11 +256,11 @@ export function Stopwatch() {
                     <Separator className="mb-3 bg-border/50" />
                     <ScrollArea className="h-[150px] w-full rounded-md border border-border bg-background/50 p-3 shadow-inner">
                         <table className="w-full text-sm text-left tabular-nums">
-                            <thead>
+                            <thead className="sticky top-0 bg-background/80 backdrop-blur-sm">
                                 <tr className="border-b border-border/30 text-muted-foreground">
-                                    <th className="pb-1 font-medium text-center">Lap</th>
-                                    <th className="pb-1 font-medium text-right">Lap Time</th>
-                                    <th className="pb-1 font-medium text-right">Total Time</th>
+                                    <th className="py-2 font-medium text-center">Lap</th>
+                                    <th className="py-2 font-medium text-right">Lap Time</th>
+                                    <th className="py-2 font-medium text-right">Total Time</th>
                                 </tr>
                             </thead>
                             <tbody>
