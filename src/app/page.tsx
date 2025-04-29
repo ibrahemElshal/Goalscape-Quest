@@ -11,7 +11,7 @@ import { Stopwatch } from '@/components/stopwatch';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy } from 'lucide-react'; // Added Trophy
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle } from 'lucide-react'; // Added Trophy, HelpCircle
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -20,6 +20,7 @@ import type { TitleDefinition, EarnedBadge } from '@/types/titles'; // Import ti
 import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titles'; // Import title definitions and helper
 import { AchievementTracker } from '@/components/achievement-tracker'; // Import the new component
 import { useToast } from '@/hooks/use-toast'; // Import useToast
+import { TitleInfoPopover } from '@/components/title-info-popover'; // Import the new popover
 
 // Local Storage Keys
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -366,9 +367,12 @@ export default function Home() {
         <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2">
           <Star className="h-6 w-6 text-accent animate-pulse" /> Goalscape Quest
         </h1>
-        <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors">
-           {renderThemeToggle()}
-        </Button>
+        <div className="flex items-center gap-2">
+            <TitleInfoPopover /> {/* Add the Title Info Popover */}
+            <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors">
+               {renderThemeToggle()}
+            </Button>
+        </div>
       </header>
 
       {/* Motivational Quote */}
