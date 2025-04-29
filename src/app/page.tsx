@@ -1,3 +1,4 @@
+// src/app/page.tsx
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -6,10 +7,11 @@ import type { Quote } from '@/services/quote';
 import { GoalList } from '@/components/goal-list';
 import { AddGoalForm } from '@/components/add-goal-form';
 import { Timer } from '@/components/timer';
+import { Stopwatch } from '@/components/stopwatch'; // Import Stopwatch
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award } from 'lucide-react'; // Added Award icon
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award } from 'lucide-react'; // Removed StopwatchIcon, using TimerIcon for both
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -33,7 +35,7 @@ export default function Home() {
 
   // Load data from localStorage on initial render
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !isMounted) {
       return;
     }
 
@@ -90,11 +92,11 @@ export default function Home() {
       fetchQuote();
     }
      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isMounted]); // Add isMounted dependency
 
   // Update localStorage whenever goals change
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !isMounted) {
       return;
     }
     try {
@@ -104,11 +106,11 @@ export default function Home() {
        console.error("Error saving goals to localStorage:", error);
     }
      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals]);
+  }, [goals, isMounted]); // Add isMounted dependency
 
   // Update localStorage whenever completed goals change
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !isMounted) {
       return;
     }
     try {
@@ -118,7 +120,7 @@ export default function Home() {
        console.error("Error saving completed goals to localStorage:", error);
     }
      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [completedGoals]);
+  }, [completedGoals, isMounted]); // Add isMounted dependency
 
   const fetchQuote = useCallback(async () => {
     setIsLoadingQuote(true);
@@ -135,6 +137,7 @@ export default function Home() {
       }
     } catch (error) {
       console.error('Error fetching motivational quote:', error);
+      // Set a default quote in case of error
       setMotivationalQuote({
         text: 'Keep pushing forward!',
         author: 'Goalscape',
@@ -148,37 +151,41 @@ export default function Home() {
     let totalItems = 0;
     let completedItems = 0;
 
-    const countItems = (goalList: Goal[], countCompleted: boolean = false) => {
-      goalList.forEach(goal => {
-        if (goal.subtasks && goal.subtasks.length > 0) {
-          totalItems += goal.subtasks.length;
-          if (countCompleted) {
-             completedItems += goal.subtasks.filter(st => st.completed).length;
-          }
-        } else {
-          totalItems += 1;
-           if (countCompleted && goal.completed) {
-             completedItems += 1;
-           }
-        }
-      });
+    // Function to count items (goals or subtasks)
+    const countItems = (goalList: Goal[]) => {
+        goalList.forEach(goal => {
+            if (goal.subtasks && goal.subtasks.length > 0) {
+                totalItems += goal.subtasks.length;
+                completedItems += goal.subtasks.filter(st => st.completed).length;
+            } else {
+                totalItems += 1;
+                // Check if the goal exists in the completed list to mark it as completed for progress
+                 if (currentCompletedGoals.some(cg => cg.id === goal.id) || (goal.completed && !goal.subtasks?.length)) { // Goal itself is complete OR it's in the completed list
+                    completedItems += 1;
+                }
+            }
+        });
     };
 
+    // Count items from active goals first
     countItems(currentGoals);
-    countItems(currentCompletedGoals, true);
 
-    completedItems = 0;
-     [...currentGoals, ...currentCompletedGoals].forEach(goal => {
+    // Count items from completed goals (they contribute 100% to completion)
+    currentCompletedGoals.forEach(goal => {
         if (goal.subtasks && goal.subtasks.length > 0) {
-          completedItems += goal.subtasks.filter(st => st.completed).length;
-        } else if (goal.completed) {
-          completedItems += 1;
+            totalItems += goal.subtasks.length;
+            completedItems += goal.subtasks.length; // All subtasks are completed
+        } else {
+            totalItems += 1;
+            completedItems += 1; // Goal is completed
         }
-      });
+    });
+
 
     if (totalItems === 0) {
       setProgress(0);
     } else {
+       // Ensure progress is between 0 and 100
        const newProgress = Math.min(100, Math.max(0, Math.round((completedItems / totalItems) * 100)));
        setProgress(newProgress);
     }
@@ -201,11 +208,13 @@ export default function Home() {
     let goalToMove: Goal | undefined;
     let sourceListType: 'today' | 'completed' | undefined;
 
+    // Find the goal in the 'today' list
     const todayGoal = goals.find((goal) => goal.id === id);
     if (todayGoal) {
       goalToMove = { ...todayGoal };
       sourceListType = 'today';
     } else {
+      // Find the goal in the 'completed' list
       const completedGoal = completedGoals.find((goal) => goal.id === id);
       if (completedGoal) {
         goalToMove = { ...completedGoal };
@@ -213,21 +222,25 @@ export default function Home() {
       }
     }
 
+    // If goal not found, exit
     if (!goalToMove || !sourceListType) return;
 
+    // Determine the new completion status
     const isCompleting = sourceListType === 'today';
     goalToMove.completed = isCompleting;
 
+    // Mark all subtasks as completed/incomplete based on the parent goal's new status
     if (goalToMove.subtasks) {
       goalToMove.subtasks = goalToMove.subtasks.map(st => ({ ...st, completed: isCompleting }));
     }
 
+    // Move the goal between lists
     if (isCompleting) {
       setGoals(prev => prev.filter((goal) => goal.id !== id));
-      setCompletedGoals(prev => [goalToMove!, ...prev]);
+      setCompletedGoals(prev => [goalToMove!, ...prev]); // Add to the top of completed
     } else {
       setCompletedGoals(prev => prev.filter((goal) => goal.id !== id));
-      setGoals(prev => [goalToMove!, ...prev]);
+      setGoals(prev => [goalToMove!, ...prev]); // Add to the top of today
     }
   };
 
@@ -256,135 +269,144 @@ export default function Home() {
   const addSubtask = (goalId: string, text: string) => {
      const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false };
 
-     const updateGoalWithSubtask = (goal: Goal): Goal => {
-         if (goal.id === goalId) {
-             const updatedSubtasks = [...(goal.subtasks || []), newSubtask];
-             const parentCompleted = false;
-             return { ...goal, subtasks: updatedSubtasks, completed: parentCompleted };
+     let parentGoalListType: 'today' | 'completed' | null = null;
+     let parentGoal: Goal | undefined = goals.find(g => g.id === goalId);
+
+     if (parentGoal) {
+         parentGoalListType = 'today';
+     } else {
+         parentGoal = completedGoals.find(g => g.id === goalId);
+         if (parentGoal) {
+             parentGoalListType = 'completed';
          }
-         return goal;
+     }
+
+     if (!parentGoal || !parentGoalListType) return; // Should not happen if called correctly
+
+     // Update the parent goal
+     const updatedParentGoal: Goal = {
+         ...parentGoal,
+         subtasks: [...(parentGoal.subtasks || []), newSubtask],
+         completed: false // Adding a subtask makes the parent incomplete
      };
 
-     const updatedGoals = goals.map(updateGoalWithSubtask);
-     const updatedCompletedGoals = completedGoals.map(updateGoalWithSubtask);
-
-     let parentGoal = updatedGoals.find(g => g.id === goalId);
-     const parentWasInCompleted = completedGoals.some(g => g.id === goalId);
-
-     if (parentWasInCompleted && parentGoal) {
-         setCompletedGoals(updatedCompletedGoals.filter(g => g.id !== goalId));
-         setGoals([parentGoal, ...updatedGoals.filter(g => g.id !== goalId)]);
+     if (parentGoalListType === 'today') {
+         setGoals(prev => prev.map(g => g.id === goalId ? updatedParentGoal : g));
      } else {
-         setGoals(updatedGoals);
-         setCompletedGoals(updatedCompletedGoals);
+         // Move from completed to today
+         setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+         setGoals(prev => [updatedParentGoal, ...prev]);
      }
  };
 
+
  const toggleSubtask = (goalId: string, subtaskId: string) => {
-    let affectedGoal: Goal | undefined;
-    let wasInTodayList = false;
+    let parentGoal: Goal | undefined;
+    let parentListType: 'today' | 'completed' | undefined;
 
-    const updateGoal = (goal: Goal): Goal => {
-        if (goal.id === goalId) {
-            const updatedSubtasks = goal.subtasks?.map(st =>
-                st.id === subtaskId ? { ...st, completed: !st.completed } : st
-            ) || [];
-            const allSubtasksCompleted = updatedSubtasks.every(st => st.completed);
-            affectedGoal = { ...goal, subtasks: updatedSubtasks, completed: allSubtasksCompleted };
-            return affectedGoal;
-        }
-        return goal;
-    };
-
-    if (goals.some(g => g.id === goalId)) {
-        wasInTodayList = true;
-        setGoals(prevGoals => prevGoals.map(updateGoal));
-    } else if (completedGoals.some(g => g.id === goalId)) {
-        wasInTodayList = false;
-        setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
+    // Find the parent goal and its list type
+    parentGoal = goals.find(g => g.id === goalId);
+    if (parentGoal) {
+      parentListType = 'today';
     } else {
-        return;
+      parentGoal = completedGoals.find(g => g.id === goalId);
+      if (parentGoal) {
+        parentListType = 'completed';
+      }
     }
 
-    const currentGoals = goals.map(g => g.id === goalId ? updateGoal(g) : g);
-    const currentCompletedGoals = completedGoals.map(g => g.id === goalId ? updateGoal(g) : g);
-    affectedGoal = currentGoals.find(g => g.id === goalId) || currentCompletedGoals.find(g => g.id === goalId);
+    if (!parentGoal || !parentListType) return;
 
-    if (affectedGoal) {
-        const shouldBeInTodayList = !affectedGoal.completed;
+    // Update the specific subtask
+    const updatedSubtasks = parentGoal.subtasks?.map(st =>
+      st.id === subtaskId ? { ...st, completed: !st.completed } : st
+    ) || [];
 
-        if (shouldBeInTodayList && !wasInTodayList) {
-            setCompletedGoals(currentCompletedGoals.filter(g => g.id !== goalId));
-            setGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
-        } else if (!shouldBeInTodayList && wasInTodayList) {
-            setGoals(currentGoals.filter(g => g.id !== goalId));
-            setCompletedGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
-        } else {
-           if (wasInTodayList) {
-               setGoals(currentGoals);
-           } else {
-               setCompletedGoals(currentCompletedGoals);
-           }
-        }
+    // Check if all subtasks are now completed
+    const allSubtasksCompleted = updatedSubtasks.length > 0 && updatedSubtasks.every(st => st.completed);
+
+    // Create the updated goal object
+    const updatedGoal: Goal = {
+      ...parentGoal,
+      subtasks: updatedSubtasks,
+      completed: allSubtasksCompleted // Update parent completion status
+    };
+
+    // Update the state, potentially moving the goal between lists
+    if (allSubtasksCompleted && parentListType === 'today') {
+      // Move from today to completed
+      setGoals(prev => prev.filter(g => g.id !== goalId));
+      setCompletedGoals(prev => [updatedGoal, ...prev]);
+    } else if (!allSubtasksCompleted && parentListType === 'completed') {
+      // Move from completed to today
+      setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+      setGoals(prev => [updatedGoal, ...prev]);
+    } else {
+      // Update the goal within its current list
+      if (parentListType === 'today') {
+        setGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+      } else {
+        setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+      }
     }
 };
 
+
  const deleteSubtask = (goalId: string, subtaskId: string) => {
-      let affectedGoal: Goal | undefined;
-      let wasInTodayList = false;
+      let parentGoal: Goal | undefined;
+      let parentListType: 'today' | 'completed' | undefined;
 
-     const updateGoal = (goal: Goal): Goal => {
-         if (goal.id === goalId) {
-             const updatedSubtasks = goal.subtasks?.filter(st => st.id !== subtaskId) || [];
-             const hasSubtasks = updatedSubtasks.length > 0;
-             const allRemainingSubtasksCompleted = hasSubtasks ? updatedSubtasks.every(st => st.completed) : false;
-             const parentCompleted = hasSubtasks ? allRemainingSubtasksCompleted : goal.completed;
+     // Find the parent goal and its list type
+     parentGoal = goals.find(g => g.id === goalId);
+     if (parentGoal) {
+       parentListType = 'today';
+     } else {
+       parentGoal = completedGoals.find(g => g.id === goalId);
+       if (parentGoal) {
+         parentListType = 'completed';
+       }
+     }
 
-             affectedGoal = { ...goal, subtasks: updatedSubtasks, completed: parentCompleted };
-             return affectedGoal;
-         }
-         return goal;
+     if (!parentGoal || !parentListType) return;
+
+     // Filter out the subtask to be deleted
+     const updatedSubtasks = parentGoal.subtasks?.filter(st => st.id !== subtaskId) || [];
+     const hasRemainingSubtasks = updatedSubtasks.length > 0;
+
+     // Determine the parent's new completion status
+     // If no subtasks remain, keep the original 'completed' status (or false if it was only completed due to subtasks).
+     // If subtasks remain, check if all remaining are completed.
+     const allRemainingSubtasksCompleted = hasRemainingSubtasks && updatedSubtasks.every(st => st.completed);
+     const newParentCompletedStatus = hasRemainingSubtasks ? allRemainingSubtasksCompleted : (parentGoal.subtasks?.length === 1 ? false : parentGoal.completed); // Special case: if deleting the last subtask, parent becomes incomplete unless it was *already* marked complete independently
+
+     const updatedGoal: Goal = {
+         ...parentGoal,
+         subtasks: updatedSubtasks,
+         completed: newParentCompletedStatus
      };
 
-    if (goals.some(g => g.id === goalId)) {
-        wasInTodayList = true;
-        setGoals(prevGoals => prevGoals.map(updateGoal));
-    } else if (completedGoals.some(g => g.id === goalId)) {
-        wasInTodayList = false;
-        setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
-    } else {
-        return;
-    }
-
-    const currentGoals = goals.map(g => g.id === goalId ? updateGoal(g) : g);
-    const currentCompletedGoals = completedGoals.map(g => g.id === goalId ? updateGoal(g) : g);
-    affectedGoal = currentGoals.find(g => g.id === goalId) || currentCompletedGoals.find(g => g.id === goalId);
-
-     if (affectedGoal) {
-        const hasSubtasks = affectedGoal.subtasks && affectedGoal.subtasks.length > 0;
-        const isNowComplete = hasSubtasks && affectedGoal.subtasks.every(st => st.completed);
-        affectedGoal.completed = isNowComplete;
-
-        const shouldBeInTodayList = !affectedGoal.completed;
-
-        if (shouldBeInTodayList && !wasInTodayList) {
-            setCompletedGoals(currentCompletedGoals.filter(g => g.id !== goalId));
-            setGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
-        } else if (!shouldBeInTodayList && wasInTodayList) {
-             setGoals(currentGoals.filter(g => g.id !== goalId));
-             setCompletedGoals(prev => [affectedGoal!, ...prev.filter(g => g.id !== goalId)]);
-        } else {
-           if (wasInTodayList) {
-               setGoals(currentGoals);
-           } else {
-               setCompletedGoals(currentCompletedGoals);
-           }
-        }
+     // Update state, potentially moving the goal
+     if (newParentCompletedStatus && parentListType === 'today') {
+       // Move from today to completed
+       setGoals(prev => prev.filter(g => g.id !== goalId));
+       setCompletedGoals(prev => [updatedGoal, ...prev]);
+     } else if (!newParentCompletedStatus && parentListType === 'completed') {
+       // Move from completed to today
+       setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+       setGoals(prev => [updatedGoal, ...prev]);
+     } else {
+       // Update within the current list
+       if (parentListType === 'today') {
+         setGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+       } else {
+         setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+       }
      }
  };
 
+
  const editSubtask = (goalId: string, subtaskId: string, newText: string) => {
-     const updateGoal = (goal: Goal): Goal => {
+     const updateGoalList = (list: Goal[]) => list.map(goal => {
          if (goal.id === goalId) {
              const updatedSubtasks = goal.subtasks?.map(st =>
                  st.id === subtaskId ? { ...st, text: newText } : st
@@ -392,20 +414,22 @@ export default function Home() {
              return { ...goal, subtasks: updatedSubtasks };
          }
          return goal;
-     };
-     setGoals(prevGoals => prevGoals.map(updateGoal));
-     setCompletedGoals(prevCompleted => prevCompleted.map(updateGoal));
+     });
+
+     setGoals(prevGoals => updateGoalList(prevGoals));
+     setCompletedGoals(prevCompleted => updateGoalList(prevCompleted));
  };
 
   // --- Daily reset actions ---
   const handleReviewGoals = () => {
+    // Move completed goals back to today's list, marking them and their subtasks as incomplete
     const goalsToReview = completedGoals.map(goal => ({
       ...goal,
-      completed: false,
-      subtasks: goal.subtasks?.map(st => ({...st, completed: false }))
+      completed: false, // Mark parent as incomplete
+      subtasks: goal.subtasks?.map(st => ({...st, completed: false })) // Mark subtasks as incomplete
     }));
-    setGoals(prevGoals => [...goalsToReview, ...prevGoals]);
-    setCompletedGoals([]);
+    setGoals(prevGoals => [...goalsToReview, ...prevGoals]); // Add reviewed goals to the top of today's list
+    setCompletedGoals([]); // Clear completed list
     setShowResetDialog(false);
     if (typeof window !== 'undefined') {
         localStorage.setItem('lastVisitDate', new Date().toDateString());
@@ -413,7 +437,7 @@ export default function Home() {
   };
 
   const handleClearGoals = () => {
-    setCompletedGoals([]);
+    setCompletedGoals([]); // Just clear the completed list
     setShowResetDialog(false);
      if (typeof window !== 'undefined') {
         localStorage.setItem('lastVisitDate', new Date().toDateString());
@@ -421,15 +445,18 @@ export default function Home() {
   };
 
   const handleKeepGoals = () => {
+    // Do nothing to the lists, just close the dialog and update visit date
     setShowResetDialog(false);
      if (typeof window !== 'undefined') {
         localStorage.setItem('lastVisitDate', new Date().toDateString());
      }
   };
 
-  const renderThemeToggle = () => {
+  // Conditionally render theme toggle icon only on client-side after mount
+   const renderThemeToggle = () => {
     if (!isMounted) {
-      return <div className="h-5 w-5" />;
+      // Return a placeholder or null during SSR and initial client render
+      return <div className="h-5 w-5" />; // Placeholder to prevent layout shift
     }
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
@@ -483,17 +510,33 @@ export default function Home() {
       {/* Add Goal Form - More engaging input */}
       <AddGoalForm onAddGoal={addGoal} />
 
-      {/* Timer Section - Styled like a power-up or ability cooldown */}
-      <Card className="my-6 md:my-8 shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
-            <TimerIcon className="h-6 w-6 text-primary animate-spin-slow" /> Focus Zone Timer
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Timer />
-        </CardContent>
-      </Card>
+      {/* Time Management Section - Combined Timer and Stopwatch */}
+       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          {/* Timer Section */}
+          <Card className="shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+                <TimerIcon className="h-6 w-6 text-primary animate-spin-slow" /> Focus Zone Timer
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Timer />
+            </CardContent>
+          </Card>
+
+           {/* Stopwatch Section */}
+          <Card className="shadow-lg border-l-4 border-secondary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+                   {/* Use TimerIcon for Stopwatch as well */}
+                  <TimerIcon className="h-6 w-6 text-secondary-foreground" /> Free Run Stopwatch
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Stopwatch />
+              </CardContent>
+            </Card>
+        </div>
 
       {/* Progress Section - Styled like an XP bar */}
        <div className="mt-6 md:mt-8 p-4 bg-card rounded-lg shadow-md border border-border">
@@ -551,7 +594,7 @@ export default function Home() {
               onToggleGoal={toggleGoal}
               onDeleteGoal={(id) => deleteGoal(id, 'completed')}
                onEditGoal={(id, text) => editGoal(id, text, 'completed')}
-               onAddSubtask={addSubtask}
+               onAddSubtask={addSubtask} // Pass addSubtask here as well
                onToggleSubtask={toggleSubtask}
                onDeleteSubtask={deleteSubtask}
                onEditSubtask={editSubtask}
