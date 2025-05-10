@@ -487,7 +487,7 @@ export default function Home() {
             totalStudyTimeMs={totalStudyTimeMs}
         />
 
-      {/* Progress Section */}
+      {/* Overall Task Progress Section */}
        <div className="mt-6 md:mt-8 p-4 bg-card rounded-lg shadow-md border border-border">
            <h2 className="text-xl font-semibold mb-3 text-secondary-foreground flex items-center gap-2">
              <Award className="h-5 w-5 text-accent" /> Daily Quest Progress
@@ -521,7 +521,10 @@ export default function Home() {
                   <RefreshCcw className="h-4 w-4 text-muted-foreground" />
               </Button>
             </div>
-            <Progress value={studyTimeProgress} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(studyTimeProgress))} />
+            <div className="flex items-center gap-4">
+                <Progress value={studyTimeProgress} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(studyTimeProgress))} />
+                <span className="text-sm font-semibold text-purple-500 tabular-nums whitespace-nowrap">{studyTimeProgress}%</span>
+            </div>
             <p className="text-xs sm:text-sm text-muted-foreground text-center">
               Achieved Today: {formatMilliseconds(achievedStudyTimeTodayMs, true)} / {formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}
             </p>
