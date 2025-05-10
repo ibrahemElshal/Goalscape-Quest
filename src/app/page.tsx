@@ -13,7 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target } from 'lucide-react'; // Removed Layers
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw } from 'lucide-react'; // Added RefreshCcw
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -35,6 +35,8 @@ const LOCAL_STORAGE_EARNED_BADGES = 'earnedBadges';
 const LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME = 'dailyGoalStudyTime';
 const LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY = 'achievedStudyTimeTodayMs';
 
+const DEFAULT_DAILY_GOAL_STUDY_TIME = 60; // Default 60 minutes
+
 
 export default function Home() {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -54,8 +56,8 @@ export default function Home() {
   const [currentTotalTitle, setCurrentTotalTitle] = useState<TitleDefinition | null>(null);
 
   // State for goal study time
-  const [dailyGoalStudyTime, setDailyGoalStudyTime] = useState<number>(60); // Default 60 minutes
-  const [achievedStudyTimeTodayMs, setAchievedStudyTimeTodayMs] = useState<number>(0); // Default 0 ms
+  const [dailyGoalStudyTime, setDailyGoalStudyTime] = useState<number>(DEFAULT_DAILY_GOAL_STUDY_TIME);
+  const [achievedStudyTimeTodayMs, setAchievedStudyTimeTodayMs] = useState<number>(0);
 
   useEffect(() => {
     setIsMounted(true);
@@ -119,6 +121,8 @@ export default function Home() {
     // Load daily goal study time
     const storedDailyGoalStudyTime = localStorage.getItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME);
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10));
+    else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
+
 
     const storedAchievedStudyTimeToday = localStorage.getItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY);
      if (storedAchievedStudyTimeToday) {
@@ -396,6 +400,17 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast, achievedStudyTimeTodayMs]);
 
+  // --- Daily Study Goal Reset Function ---
+  const handleResetDailyStudyGoal = useCallback(() => {
+    setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
+    setAchievedStudyTimeTodayMs(0);
+    toast({
+        title: "Daily Study Goal Reset",
+        description: `Goal reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes and achieved time cleared.`,
+        variant: "default",
+    });
+  }, [toast]);
+
 
   // --- UI Rendering Helpers ---
    const renderThemeToggle = () => {
@@ -502,6 +517,9 @@ export default function Home() {
                 min="0"
                 aria-label="Set daily study goal in minutes"
               />
+              <Button onClick={handleResetDailyStudyGoal} variant="outline" size="icon" className="rounded-full h-9 w-9 shadow-sm hover:bg-muted/20 transform hover:scale-105 transition-transform" aria-label="Reset daily study goal">
+                  <RefreshCcw className="h-4 w-4 text-muted-foreground" />
+              </Button>
             </div>
             <Progress value={studyTimeProgress} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(studyTimeProgress))} />
             <p className="text-xs sm:text-sm text-muted-foreground text-center">
@@ -540,5 +558,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
