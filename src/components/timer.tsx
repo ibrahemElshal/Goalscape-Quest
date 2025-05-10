@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, RadioTower } from 'lucide-react'; // Added new icons
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch'; // Added Switch import
+// Switch import removed as it's no longer used in popover
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -49,7 +49,7 @@ const interpolateColor = (progressRatio: number): string => {
 
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
-const LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY = 'timerInstantFocusMode'; // New key for instant focus mode
+const LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY = 'timerInstantFocusMode';
 
 const GUILT_QUESTIONS = [
   {
@@ -226,7 +226,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, secondsRemaining, isMounted, resetTimer]); // Removed toast, initialMinutes, onTimerComplete as they are handled by resetTimer
+  }, [isActive, secondsRemaining, isMounted, resetTimer]);
 
   // Update progress bar value
   useEffect(() => {
@@ -399,27 +399,6 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
               <Separator className="bg-border/40 my-1"/>
 
-              {/* Instant Focus Mode Switch */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                    <Label htmlFor="instant-focus-mode" className={cn("flex items-center gap-1.5 text-sm font-medium", instantFocusModeEnabled ? "text-warning" : "text-popover-foreground")}>
-                        <RadioTower size={16} /> Instant Focus Mode
-                    </Label>
-                    <Switch
-                        id="instant-focus-mode"
-                        checked={instantFocusModeEnabled}
-                        onCheckedChange={setInstantFocusModeEnabled}
-                        aria-label="Toggle Instant Focus Mode"
-                        className={cn(instantFocusModeEnabled && "data-[state=checked]:bg-warning")}
-                    />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                    When active, pausing requires answering challenge questions to maintain focus.
-                </p>
-              </div>
-
-              <Separator className="bg-border/40 my-1"/>
-
               <div className="space-y-2">
                  <h4 className="font-semibold leading-none text-popover-foreground text-sm flex items-center gap-1.5"><BadgePercent size={16} className="text-success"/> Session Stats</h4>
                  <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -451,6 +430,30 @@ export function Timer({ onTimerComplete }: TimerProps) {
           </PopoverContent>
         </Popover>
       </div>
+      
+      {/* Instant Focus Mode Toggle Button */}
+      <div className="mt-4 w-full flex justify-center px-2">
+        <Button
+          onClick={() => {
+            const newModeState = !instantFocusModeEnabled;
+            setInstantFocusModeEnabled(newModeState);
+            toast({
+              title: `Instant Focus Mode ${newModeState ? 'Activated' : 'Deactivated'}!`,
+              description: newModeState
+                ? 'Pausing will now require challenge questions.'
+                : 'Pausing is now less restrictive.',
+              variant: "default",
+            });
+          }}
+          variant={instantFocusModeEnabled ? 'destructive' : 'outline'}
+          className="w-full max-w-sm py-2.5 shadow-md hover:opacity-90 transition-opacity text-sm font-semibold"
+          aria-pressed={instantFocusModeEnabled}
+        >
+          {instantFocusModeEnabled ? <ShieldAlert className="h-5 w-5 mr-2" /> : <RadioTower className="h-5 w-5 mr-2" />}
+          Instant Focus: {instantFocusModeEnabled ? 'ON' : 'OFF'}
+        </Button>
+      </div>
+
 
        {/* Regular Pause Dialog */}
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
@@ -536,3 +539,4 @@ export function Timer({ onTimerComplete }: TimerProps) {
     </div>
   );
 }
+
