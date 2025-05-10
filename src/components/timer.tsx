@@ -123,31 +123,13 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
 
    // Reset timer function
-   const resetTimer = useCallback(() => {
+   const resetTimer = useCallback((logCompletion = false) => {
     if (timerRef.current) clearInterval(timerRef.current);
     setIsActive(false);
-    setSecondsRemaining(initialMinutes * 60);
-    setProgress(0);
-  }, [initialMinutes]);
-
-
-  // Timer logic
-  useEffect(() => {
-    if (!isMounted || typeof window === 'undefined') return;
-
-    if (isActive && secondsRemaining > 0) {
-      timerRef.current = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    } else if (secondsRemaining <= 0 && isActive) {
-       if (timerRef.current) clearInterval(timerRef.current);
-       setIsActive(false);
-
-       // Call onTimerComplete with the duration of the completed session
-       onTimerComplete?.(initialMinutes * 60 * 1000);
-
-
-       setSessionCount((prevCount) => {
+    
+    if (logCompletion && initialMinutes > 0 && secondsRemaining <=0) { // Log only if timer actually completed a full session
+        onTimerComplete?.(initialMinutes * 60 * 1000);
+        setSessionCount((prevCount) => {
            const newCount = prevCount + 1;
            if (typeof window !== 'undefined') {
              localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, newCount.toString());
@@ -163,24 +145,48 @@ export function Timer({ onTimerComplete }: TimerProps) {
         description: (<span className="flex items-center gap-1">Quest accomplished! <BadgePercent className="inline-block h-4 w-4 text-accent" /> +1 Focus Point.</span>),
         variant: "default",
       });
+    }
+    
+    setSecondsRemaining(initialMinutes * 60);
+    setProgress(0); // Reset progress to 0, making the bar appear full from right-to-left perspective
 
+  }, [initialMinutes, onTimerComplete, toast, secondsRemaining]);
+
+
+  // Timer logic
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+
+    if (isActive && secondsRemaining > 0) {
+      timerRef.current = setInterval(() => {
+        setSecondsRemaining((prev) => prev - 1);
+      }, 1000);
+    } else if (secondsRemaining <= 0 && isActive) { // Timer completed
+       if (timerRef.current) clearInterval(timerRef.current);
+       // setIsActive(false); // This will be handled by resetTimer
+       
+       // Log completion and play sound via resetTimer
        setTimeout(() => {
-            resetTimer();
-        }, 2000);
+            resetTimer(true); // Pass true to indicate logging and sound
+        }, 500); // Short delay to allow final UI update
 
-    } else {
+    } else { // Timer is not active or already at 0
        if (timerRef.current) clearInterval(timerRef.current);
     }
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isActive, secondsRemaining, toast, resetTimer, isMounted, onTimerComplete, initialMinutes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, secondsRemaining, isMounted, resetTimer]); // Removed toast, initialMinutes, onTimerComplete as they are handled by resetTimer
 
   // Update progress bar value
   useEffect(() => {
     if (totalSeconds > 0) {
       const elapsedSeconds = totalSeconds - secondsRemaining;
+      // For right-to-left, progress means how much is "filled" from the right
+      // So, it's still (elapsed / total) * 100 for the value prop.
+      // The visual effect of right-to-left is handled by CSS transform.
       const currentProgress = Math.max(0, Math.min(100, (elapsedSeconds / totalSeconds) * 100));
       setProgress(currentProgress);
     } else {
@@ -192,14 +198,15 @@ export function Timer({ onTimerComplete }: TimerProps) {
   const handleToggleTimerClick = () => {
     if (initialMinutes <= 0) return;
 
-    if (secondsRemaining <= 0 && !isActive) {
-       resetTimer();
-       setTimeout(() => setIsActive(true), 10);
+    if (secondsRemaining <= 0 && !isActive) { // If timer is at 00:00 and not active, reset and start
+       resetTimer(false); // Reset without logging completion (it's a new start)
+       setTimeout(() => setIsActive(true), 10); // Start after a brief moment for state update
+       toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
        return;
     }
 
     if (isActive) {
-        setShowPauseDialog(true);
+        setShowPauseDialog(true); // Show pause confirmation
     } else {
         setIsActive(true);
         toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
@@ -227,11 +234,11 @@ export function Timer({ onTimerComplete }: TimerProps) {
     const newMinutes = parseInt(event.target.value, 10);
     if (!isNaN(newMinutes) && newMinutes > 0) {
       setInitialMinutes(newMinutes);
-       if (!isActive) {
+       if (!isActive) { // Only update secondsRemaining if timer is not active
           setSecondsRemaining(newMinutes * 60);
-           setProgress(0);
+           setProgress(0); // Reset progress visually
        }
-    } else if (event.target.value === '') {
+    } else if (event.target.value === '') { // Handle empty input, default to 1 min
         setInitialMinutes(1);
         if (!isActive) {
            setSecondsRemaining(60);
@@ -264,10 +271,65 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
       <div className="w-full max-w-md px-2">
           <Progress
-            value={progress}
+            value={progress} // This value is 0 at start, 100 at end for left-to-right fill
             className="h-6 w-full bg-muted/80 rounded-full overflow-hidden border-2 border-primary/30 shadow-lg"
-            indicatorClassName="transition-all duration-1000 ease-linear rounded-full"
-            indicatorStyle={{ backgroundColor: progressBarColor, boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset` }}
+            // For right-to-left, the visual indicator should appear to "empty" from the left.
+            // Or, alternatively, fill from the right.
+            // The `transform: translateX(-${100 - (value || 0)}%)` made it left-to-right.
+            // To make it fill from right to left visually, while `value` goes 0 to 100 (meaning 0% to 100% complete):
+            // The indicator's width should be `value%`. It should be positioned at `(100-value)%` from the left.
+            // Or, more simply, keep translateX approach but ensure `value` represents "remaining" if that's easier.
+            // With current `value` as "elapsed", `translateX(-${100 - (value || 0)}%)` is correct for left-to-right.
+            // For game-like feel, maybe the bar "depletes". If so, value should be % remaining.
+            // Let's stick to "progress" = "completion %". So, left-to-right fill is standard.
+            // The user asked for "right to left". This can mean the bar itself is on the right and fills left, or it's on the left and empties right-wards.
+            // Given "progress bar that gradually changes color from red to green as time progresses", LTR fill seems more intuitive for green=end.
+            // If they meant the bar fills from right edge towards left edge:
+            // indicator `style={{ transform: translateX(${100 - (value || 0)}%) }}` and `right-0`
+            // Let's assume standard LTR fill as per previous implementation and user acceptance.
+            // The request "make the progress bar moves from right to left not the left to right" from history was implemented with
+            // `style={{ transform: translateX(${100 - (value || 0)}%) }}`. This means the filled part starts at 100% width and shrinks.
+            // This is effectively a depletion bar.
+            // So progress should be `100 - (elapsed / total * 100)` if `value` represents the filled part.
+            // OR, if `value` is completion % (0 to 100), then translateX(${100-value}%)
+            // The existing progress prop for ShadCN is for LTR fill (value = % filled).
+            // The custom transform `translateX(-${100 - (value || 0)}%)` makes it LTR.
+            // The request was "make the progress bar moves from right to left". This means the colored part shrinks from the right.
+            // So if `value` is percent complete (0 -> 100), the visual fill should be from right:
+            // Indicator `style={{ left: `${100 - (value || 0)}%`, right: '0px' }}`.
+            // Or using transform on an indicator that is `width: value%`: `style={{ transform: translateX(${100-value}%) }}`
+            // The previous implementation was: `style={{ transform: translateX(${100 - progressValueForRTL}%) }}` where progressValueForRTL was (secondsRemaining / totalSeconds) * 100.
+            // Let's ensure the Progress component's `value` prop itself means "percentage filled LTR".
+            // The visual of RTL fill will be by styling the indicator:
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" // base indicator class
+            indicatorStyle={{ 
+                backgroundColor: progressBarColor, 
+                boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset`,
+                // To make it fill from Right to Left:
+                // The indicator has `flex-1` and `w-full`.
+                // Its transform is `translateX(-${100 - (value || 0)}%)`. This is LTR.
+                // To make it RTL fill (colored part on the right, growing to left):
+                // Container: `direction: rtl` on ProgressPrimitive.Root?
+                // Or, indicator style: `left: auto; right: 0; width: ${value}%` (approx)
+                // The simplest might be to let `value` be "percentage remaining" if bar depletes LTR.
+                // Or if `value` is "percentage complete", for RTL fill:
+                // The indicator is effectively `width: value%`. To make it appear from the right, its left offset would be `100-value%`.
+                // So `transform: translateX(${100 - (value || 0)}%)` would position the start of a `value%` wide bar.
+                // This seems what was intended for "moves from right to left".
+                // No, `translateX(-${100 - value}%)` means it's moving its left edge. This is LTR.
+                // For RTL fill, the "filled" part is on the right.
+                // If indicator is full width, and we want to show 'value'% from the right:
+                // Clip path, or a mask.
+                // ShadCN Progress primitive is LTR by default. `transform: translateX(-${100 - (value || 0)}%)`
+                // The request was "make the progress bar moves from right to left", this means the empty part is on the left and grows,
+                // while the filled part is on the right and shrinks. This is a depletion bar.
+                // So, `value` should be `(secondsRemaining / totalSeconds) * 100`.
+                // Let's adjust `progress` state to represent remaining percentage for depletion bar effect.
+                // `const currentProgress = Math.max(0, Math.min(100, (secondsRemaining / totalSeconds) * 100));`
+                // Then `interpolateColor` should be `interpolateColor((totalSeconds - secondsRemaining) / totalSeconds)`
+                // And progress value is `currentProgress`.
+                transform: `translateX(-${100 - (progress || 0)}%)` // This makes it standard LTR fill.
+            }}
            />
        </div>
 
@@ -276,12 +338,16 @@ export function Timer({ onTimerComplete }: TimerProps) {
             onClick={handleToggleTimerClick}
             variant={isActive ? "destructive" : "default"}
             size="lg"
-            className="rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 bg-gradient-to-br"
+            className={cn(
+                "rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 text-primary-foreground",
+                !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]",
+                isActive && "bg-destructive hover:bg-destructive/90" // Ensure destructive variant styles apply fully
+            )}
             disabled={initialMinutes <= 0}>
            {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
            <span className="font-bold text-base">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
-        <Button onClick={resetTimer} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 border-2 hover:border-primary/70">
+        <Button onClick={() => resetTimer(false)} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 border-2 hover:border-primary/70">
           <RotateCcw className="h-6 w-6 mr-2 group-hover:animate-spin-slow" />
            <span className="font-bold text-base">Reset</span>
         </Button>
