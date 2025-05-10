@@ -1,17 +1,13 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Nunito_Sans } from 'next/font/google'; // Changed to Nunito_Sans
 import './globals.css';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const nunitoSans = Nunito_Sans({ // Initialized Nunito_Sans
   subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+  variable: '--font-nunito-sans', // CSS variable for Nunito Sans
+  weight: ['400', '600', '700', '800'], // Added weights used in page.tsx
 });
 
 export const metadata: Metadata = {
@@ -28,8 +24,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        suppressHydrationWarning // Added to potentially resolve hydration error
+        className={`${nunitoSans.variable} font-sans antialiased`} // Used nunitoSans variable and added generic font-sans
+        suppressHydrationWarning
       >
         <ThemeProvider
           attribute="class"

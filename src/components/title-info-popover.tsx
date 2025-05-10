@@ -14,43 +14,47 @@ export function TitleInfoPopover() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full w-8 h-8 text-muted-foreground hover:bg-accent/20 hover:text-accent" aria-label="Show title requirements">
-          <HelpCircle className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="rounded-full w-10 h-10 text-muted-foreground hover:bg-accent/25 hover:text-accent transform hover:scale-110 transition-all duration-200" aria-label="Show title requirements">
+          <HelpCircle className="h-6 w-6" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 max-h-[400px] p-4 bg-popover rounded-lg shadow-xl border border-border">
-        <h3 className="text-lg font-semibold mb-3 flex items-center gap-2 text-popover-foreground">
-            <Trophy className="h-5 w-5 text-accent" /> Title Requirements
+      <PopoverContent className="w-80 md:w-96 max-h-[450px] p-5 bg-popover rounded-xl shadow-2xl border border-border/70">
+        <h3 className="text-xl font-bold mb-4 flex items-center gap-2.5 text-popover-foreground text-shadow-sm">
+            <Trophy className="h-6 w-6 text-accent animate-pulse-glow" /> Title & Rank Encyclopedia
         </h3>
-        <ScrollArea className="h-[300px] pr-3">
-            <div className="space-y-4">
-                {/* Session Titles */}
+        <ScrollArea className="h-[340px] pr-3 -mr-3">
+            <div className="space-y-5">
                 <div>
-                    <h4 className="font-semibold text-sm mb-2 flex items-center gap-1.5 text-primary">
-                       <Clock size={14} /> Session Titles (Continuous Time)
+                    <h4 className="font-semibold text-md mb-2.5 flex items-center gap-2 text-primary">
+                       <Clock size={18} /> Session Titles <span className="text-xs text-muted-foreground">(Continuous Focus)</span>
                     </h4>
-                    <ul className="space-y-1.5 text-xs text-muted-foreground list-disc list-inside pl-2">
+                    <ul className="space-y-2 text-sm text-muted-foreground list-none pl-1">
                         {SESSION_TITLES.map((title, index) => (
-                            <li key={`session-${index}`} className="flex items-center gap-2">
-                                <span className="font-medium text-popover-foreground">{title.icon} {title.title}:</span>
-                                <span>≥ {formatMilliseconds(title.minTimeMs, true)}</span>
+                            <li key={`session-${index}`} className="flex items-center gap-3 p-1.5 hover:bg-muted/20 rounded-md transition-colors">
+                                <span className="text-xl flex-shrink-0 w-6 text-center">{title.icon}</span>
+                                <div>
+                                    <span className="font-semibold text-popover-foreground">{title.title}</span>
+                                    <span className="block text-xs text-primary/80">≥ {formatMilliseconds(title.minTimeMs, true)}</span>
+                                </div>
                             </li>
                         ))}
                     </ul>
                 </div>
 
-                <Separator className="bg-border/50 my-3" />
+                <Separator className="bg-border/50 my-4" />
 
-                {/* Total Time Titles */}
                 <div>
-                    <h4 className="font-semibold text-sm mb-2 flex items-center gap-1.5 text-success">
-                        <BookOpen size={14} /> Overall Ranks (Total Time)
+                    <h4 className="font-semibold text-md mb-2.5 flex items-center gap-2 text-success">
+                        <BookOpen size={18} /> Overall Ranks <span className="text-xs text-muted-foreground">(Total Dedication)</span>
                     </h4>
-                    <ul className="space-y-1.5 text-xs text-muted-foreground list-disc list-inside pl-2">
+                    <ul className="space-y-2 text-sm text-muted-foreground list-none pl-1">
                         {TOTAL_TIME_TITLES.map((title, index) => (
-                            <li key={`total-${index}`} className="flex items-center gap-2">
-                                <span className="font-medium text-popover-foreground">{title.icon} {title.title}:</span>
-                                <span>≥ {formatMilliseconds(title.minTimeMs, true)}</span>
+                            <li key={`total-${index}`} className="flex items-center gap-3 p-1.5 hover:bg-muted/20 rounded-md transition-colors">
+                               <span className="text-xl flex-shrink-0 w-6 text-center">{title.icon}</span>
+                               <div>
+                                   <span className="font-semibold text-popover-foreground">{title.title}</span>
+                                   <span className="block text-xs text-success/80">≥ {formatMilliseconds(title.minTimeMs, true)}</span>
+                               </div>
                             </li>
                         ))}
                     </ul>

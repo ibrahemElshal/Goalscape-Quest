@@ -38,11 +38,11 @@ export default {
   				DEFAULT: 'hsl(var(--accent))',
   				foreground: 'hsl(var(--accent-foreground))'
   			},
-        success: { // Added success color definition
+        success: {
           DEFAULT: 'hsl(var(--success))',
           foreground: 'hsl(var(--success-foreground))'
         },
-        warning: { // Added warning color definition
+        warning: {
           DEFAULT: 'hsl(var(--warning))',
           foreground: 'hsl(var(--warning-foreground))'
         },
@@ -93,19 +93,19 @@ export default {
   					height: '0'
   				}
   			},
-         'spin-slow': { // Added slow spin animation
+         'spin-slow': {
             from: { transform: 'rotate(0deg)' },
             to: { transform: 'rotate(360deg)' },
           },
-          'pulse-glow': { // Added subtle pulse/glow animation
+          'pulse-glow': {
             '0%, 100%': { opacity: '1', transform: 'scale(1)' },
             '50%': { opacity: '0.85', transform: 'scale(1.02)' },
           },
-          'fade-in': { // Basic fade-in
+          'fade-in': {
             from: { opacity: '0' },
             to: { opacity: '1' },
           },
-          'fade-in-up': { // Fade in upwards
+          'fade-in-up': {
             from: { opacity: '0', transform: 'translateY(10px)' },
             to: { opacity: '1', transform: 'translateY(0)' },
           },
@@ -113,22 +113,23 @@ export default {
   		animation: {
   			'accordion-down': 'accordion-down 0.2s ease-out',
   			'accordion-up': 'accordion-up 0.2s ease-out',
-         'spin-slow': 'spin-slow 4s linear infinite', // Use slow spin
-         'pulse-glow': 'pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite', // Use pulse/glow
+         'spin-slow': 'spin-slow 4s linear infinite',
+         'pulse-glow': 'pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
          'fade-in': 'fade-in 0.5s ease-out forwards',
          'fade-in-up': 'fade-in-up 0.6s ease-out forwards',
   		},
-      textShadow: { // Added text shadow utility
+      textShadow: {
         sm: '0 1px 2px var(--tw-shadow-color, rgba(0,0,0,0.1))',
         DEFAULT: '0 2px 4px var(--tw-shadow-color, rgba(0,0,0,0.1))',
         lg: '0 4px 8px var(--tw-shadow-color, rgba(0,0,0,0.1))',
-        glow: '0 0 8px var(--tw-shadow-color, hsl(var(--primary) / 0.5)), 0 0 16px var(--tw-shadow-color, hsl(var(--primary) / 0.3))', // Example glow
+        glow: '0 0 8px hsl(var(--primary-foreground), 0.7), 0 0 16px hsl(var(--primary-foreground), 0.5)',
+        'glow-accent': '0 0 8px hsl(var(--accent), 0.7), 0 0 16px hsl(var(--accent), 0.5)',
       },
   	}
   },
   plugins: [
       require("tailwindcss-animate"),
-      plugin(function({ matchUtilities, theme }: { matchUtilities: Function, theme: Function }) { // Add textShadow plugin
+      plugin(function({ matchUtilities, theme }: { matchUtilities: Function, theme: Function }) {
         matchUtilities(
           {
             'text-shadow': (value: string) => ({

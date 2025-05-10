@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass } from 'lucide-react'; // Added Zap, Hourglass
+import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass, BadgePercent } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils'; // Import cn utility
+import { cn } from '@/lib/utils';
 
 // Define Pause History Entry Type
 interface PauseEntry {
@@ -40,10 +40,8 @@ const formatTime = (seconds: number): string => {
 const interpolateColor = (progressRatio: number): string => {
     const p = Math.max(0, Math.min(1, progressRatio));
     const hue = p * 120; // Hue ranges from 0 (red) to 120 (green)
-    // Use theme variables for saturation/lightness if possible, otherwise fallback
-    // Using fixed values for more consistent game-like feel
-    const saturation = 80;
-    const lightness = 55;
+    const saturation = 75; // Slightly more vibrant
+    const lightness = 50; // Good balance
     return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 };
 
@@ -161,15 +159,14 @@ export function Timer({ onTimerComplete }: TimerProps) {
            audioRef.current.play().catch(error => console.error("Audio play failed:", error));
        }
        toast({
-        title: "Focus Zone Complete!",
-        description: "Quest accomplished! +1 Focus Point.", // Game-like toast
-        variant: "default", // Use success variant if available or style default
+        title: "✨ Focus Zone Complete! ✨",
+        description: (<span className="flex items-center gap-1">Quest accomplished! <BadgePercent className="inline-block h-4 w-4 text-accent" /> +1 Focus Point.</span>),
+        variant: "default",
       });
 
-       // Reset after a short delay to allow toast/sound
        setTimeout(() => {
             resetTimer();
-        }, 1500); // Slightly longer delay
+        }, 2000);
 
     } else {
        if (timerRef.current) clearInterval(timerRef.current);
@@ -202,24 +199,23 @@ export function Timer({ onTimerComplete }: TimerProps) {
     }
 
     if (isActive) {
-        setShowPauseDialog(true); // Show confirmation/reason dialog
+        setShowPauseDialog(true);
     } else {
-        setIsActive(true); // Start timer
-        toast({ title: "Focus Zone Activated!", description: `Commencing ${initialMinutes}-minute quest.`, variant: "default" });
+        setIsActive(true);
+        toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
     }
   };
 
-  // Confirm pause and record reason
   const confirmPause = () => {
       const newPause: PauseEntry = {
           timestamp: new Date().toISOString(),
-          reason: pauseReason.trim() || "Taking a short break" // Default reason
+          reason: pauseReason.trim() || "Taking a short break"
       };
       setPauseHistory(prev => [newPause, ...prev]);
       setIsActive(false);
       setPauseReason('');
       setShowPauseDialog(false);
-      toast({ title: "Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
+      toast({ title: "⏸️ Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
   };
 
   const cancelPause = () => {
@@ -236,7 +232,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
            setProgress(0);
        }
     } else if (event.target.value === '') {
-        setInitialMinutes(1); // Minimum 1 minute
+        setInitialMinutes(1);
         if (!isActive) {
            setSecondsRemaining(60);
             setProgress(0);
@@ -249,107 +245,98 @@ export function Timer({ onTimerComplete }: TimerProps) {
        if (typeof window !== 'undefined') {
            localStorage.removeItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
        }
-       toast({ title: "Focus Point count reset!" });
+       toast({ title: "🔄 Focus Point count reset!" });
    };
 
    const clearPauseHistory = () => {
         setPauseHistory([]);
-        toast({ title: "Pause history log cleared." });
+        toast({ title: "🧹 Pause history log cleared." });
    };
 
-  // Use the interpolateColor helper for the progress bar indicator
   const progressBarColor = interpolateColor(progress / 100);
 
 
   return (
-    <div className="flex flex-col items-center space-y-5 p-4 rounded-lg">
-       {/* Timer Display - Larger, more prominent */}
-       <div className="text-7xl font-mono font-bold text-primary tracking-wider tabular-nums shadow-text-glow">
+    <div className="flex flex-col items-center space-y-6 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
+       <div className="text-7xl md:text-8xl font-mono font-extrabold text-primary tracking-wider tabular-nums text-shadow-glow">
          {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
        </div>
 
-       {/* Progress Bar - Thicker, styled */}
-      <div className="w-full max-w-lg px-2">
+      <div className="w-full max-w-md px-2">
           <Progress
             value={progress}
-            className="h-5 w-full bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" // Thicker bar, added border/shadow
-            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" // Smooth transition
-            indicatorStyle={{ backgroundColor: progressBarColor }} // Apply dynamic color
+            className="h-6 w-full bg-muted/80 rounded-full overflow-hidden border-2 border-primary/30 shadow-lg"
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full"
+            indicatorStyle={{ backgroundColor: progressBarColor, boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset` }}
            />
        </div>
 
-       {/* Control Buttons - Styled with icons */}
-      <div className="flex space-x-4 items-center mt-2">
+      <div className="flex space-x-3 md:space-x-4 items-center mt-2">
         <Button
             onClick={handleToggleTimerClick}
-            variant={isActive ? "destructive" : "default"} // Use destructive variant for Pause
+            variant={isActive ? "destructive" : "default"}
             size="lg"
-            className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" // Rounder, bigger, hover effect
+            className="rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 bg-gradient-to-br"
             disabled={initialMinutes <= 0}>
-           {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2" />} {/* Changed Play to Zap */}
-           <span>{isActive ? 'Pause' : 'Start'}</span>
+           {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
+           <span className="font-bold text-base">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
-        <Button onClick={resetTimer} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32">
-          <RotateCcw className="h-6 w-6 mr-2" />
-           <span>Reset</span>
+        <Button onClick={resetTimer} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 border-2 hover:border-primary/70">
+          <RotateCcw className="h-6 w-6 mr-2 group-hover:animate-spin-slow" />
+           <span className="font-bold text-base">Reset</span>
         </Button>
          <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full h-12 w-12 shadow-md hover:bg-accent/20 transform hover:rotate-12 transition-transform">
-              <Settings className="h-6 w-6 text-accent" />
+            <Button variant="ghost" size="icon" className="rounded-full h-14 w-14 shadow-md hover:bg-accent/25 transform hover:rotate-[20deg] hover:scale-110 transition-all duration-200 border border-transparent hover:border-accent/50">
+              <Settings className="h-7 w-7 text-accent animate-spin-slow" />
                <span className="sr-only">Timer Settings</span>
             </Button>
           </PopoverTrigger>
-           {/* Settings Popover - Styled */}
-          <PopoverContent className="w-64 p-4 bg-popover rounded-lg shadow-xl border border-border">
-            <div className="grid gap-4">
-              {/* Timer Duration Settings */}
+          <PopoverContent className="w-72 p-5 bg-popover rounded-xl shadow-2xl border border-border/70">
+            <div className="grid gap-5">
               <div className="space-y-2">
-                <h4 className="font-semibold leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={16} /> Timer Settings</h4>
+                <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={18} className="text-primary"/> Timer Settings</h4>
                 <p className="text-sm text-muted-foreground">
-                  Adjust focus quest duration.
+                  Adjust your focus quest duration.
                 </p>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="timer-minutes" className="text-xs font-medium">Duration (minutes)</Label>
+              <div className="grid gap-2.5">
+                <Label htmlFor="timer-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Duration (minutes)</Label>
                 <Input
                   id="timer-minutes"
                   type="number"
                   min="1"
                   value={initialMinutes}
                   onChange={handleTimeChange}
-                  className="h-9 bg-input/50 rounded-md"
+                  className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70"
                   disabled={isActive}
                 />
               </div>
 
-              <Separator className="bg-border/50"/>
+              <Separator className="bg-border/40 my-1"/>
 
-               {/* Session Count Reset */}
               <div className="space-y-2">
-                 <h4 className="font-medium leading-none text-popover-foreground text-sm">Session Stats</h4>
+                 <h4 className="font-semibold leading-none text-popover-foreground text-sm flex items-center gap-1.5"><BadgePercent size={16} className="text-success"/> Session Stats</h4>
                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                   <span>Focus Points: <span className="font-bold text-success">{sessionCount}</span></span>
-                   <Button onClick={resetSessionCount} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Reset session count" title="Reset session count">
-                      <ListRestart className="h-4 w-4" />
+                   <span>Focus Points: <span className="font-bold text-success text-base">{sessionCount}</span></span>
+                   <Button onClick={resetSessionCount} variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-full hover:bg-destructive/10 transform hover:scale-110" aria-label="Reset session count" title="Reset session count">
+                      <ListRestart className="h-4.5 w-4.5" />
                    </Button>
                  </div>
                </div>
 
-               {/* Pause History Clear */}
                <div className="flex items-center justify-between text-sm text-muted-foreground">
                  <span>Pause Log ({pauseHistory.length})</span>
-                  <Button onClick={clearPauseHistory} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Clear pause history" title="Clear pause history" disabled={pauseHistory.length === 0}>
-                       <Trash2 className="h-4 w-4" />
+                  <Button onClick={clearPauseHistory} variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-full hover:bg-destructive/10 transform hover:scale-110" aria-label="Clear pause history" title="Clear pause history" disabled={pauseHistory.length === 0}>
+                       <Trash2 className="h-4.5 w-4.5" />
                   </Button>
                </div>
 
-               {/* Display Pause History */}
                 {pauseHistory.length > 0 && (
-                  <ScrollArea className="h-[120px] w-full rounded-md border border-border bg-background/50 p-2 text-xs">
+                  <ScrollArea className="h-[130px] w-full rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs shadow-inner">
                       {pauseHistory.map((entry, index) => (
-                          <div key={index} className="mb-1 pb-1 border-b border-border/50 last:border-b-0">
-                              <p className="font-medium text-popover-foreground"> {new Date(entry.timestamp).toLocaleTimeString()}</p>
+                          <div key={index} className="mb-1.5 pb-1.5 border-b border-border/30 last:border-b-0">
+                              <p className="font-semibold text-popover-foreground text-shadow-sm"> {new Date(entry.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                               <p className="text-muted-foreground italic">"{entry.reason}"</p>
                           </div>
                       ))}
@@ -360,49 +347,48 @@ export function Timer({ onTimerComplete }: TimerProps) {
         </Popover>
       </div>
 
-      {/* Pause Reason Dialog - Styled */}
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
-        <AlertDialogContent className="bg-card border-warning shadow-lg">
+        <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-warning font-semibold">
-                 <AlertCircle className="h-5 w-5" /> Pause Focus Zone?
+            <AlertDialogTitle className="flex items-center gap-2 text-warning font-bold text-xl">
+                 <AlertCircle className="h-6 w-6 animate-pulse-glow" /> Pause Focus Zone?
              </AlertDialogTitle>
-            <AlertDialogDescription className="text-muted-foreground">
-              Taking a break? Briefly note why (optional). Your focus quest awaits!
+            <AlertDialogDescription className="text-muted-foreground pt-1">
+              Taking a break? Briefly note why (optional). Your focus quest awaits your return!
             </AlertDialogDescription>
           </AlertDialogHeader>
-           {/* Input for Pause Reason */}
-           <div className="py-2">
+           <div className="py-2.5">
                 <Label htmlFor="pause-reason" className="sr-only">Pause Reason</Label>
                 <Input
                   id="pause-reason"
-                  placeholder="e.g., Quick stretch, coffee break..."
+                  placeholder="e.g., Quick stretch, refilling mana..."
                   value={pauseReason}
                   onChange={(e) => setPauseReason(e.target.value)}
-                  className="w-full bg-input/50 rounded-md"
+                  className="w-full bg-input/70 rounded-lg shadow-inner h-10 text-sm border-border/70"
                 />
            </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={cancelPause} className="rounded-full">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmPause} className={cn(buttonVariants({ variant: 'destructive' }), "rounded-full")}>
+          <AlertDialogFooter className="gap-2 sm:gap-3">
+            <AlertDialogCancel onClick={cancelPause} className="rounded-full px-5 py-2.5 shadow-md hover:bg-muted/20 transition-colors">Keep Focusing</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPause} className={cn(buttonVariants({ variant: 'destructive' }), "rounded-full px-5 py-2.5 shadow-lg hover:opacity-90 transition-opacity")}>
                 Confirm Pause
              </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Add Text Glow Style */}
        <style jsx>{`
-        .shadow-text-glow {
-            text-shadow: 0 0 8px hsla(var(--primary), 0.5), 0 0 16px hsla(var(--primary), 0.3);
+        .text-shadow-glow {
+            text-shadow: 0 0 10px hsl(var(--primary) / 0.6), 0 0 20px hsl(var(--primary) / 0.4);
         }
-        .dark .shadow-text-glow {
-             text-shadow: 0 0 10px hsla(var(--primary), 0.7), 0 0 20px hsla(var(--primary), 0.4);
+        .dark .text-shadow-glow {
+             text-shadow: 0 0 12px hsl(var(--primary) / 0.8), 0 0 24px hsl(var(--primary) / 0.5);
         }
+        .animate-pulse-glow { animation: pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+         @keyframes pulse-glow { 
+             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--accent)/0.6)); } 
+             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--accent)/0.8)); } 
+         }
        `}</style>
     </div>
   );
 }
-    
-
-    

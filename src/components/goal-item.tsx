@@ -3,9 +3,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Goal, Subtask } from '@/types/goal';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+// Checkbox is used in SubtaskItem, not directly here unless for a different purpose
 import { Input } from '@/components/ui/input';
-import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, ShieldQuestion, ShieldCheck, Axe } from 'lucide-react'; // Added ShieldQuestion, ShieldCheck, Axe
+import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, ShieldQuestion, ShieldCheck, Axe, CheckSquare, Square } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SubtaskList } from './subtask-list';
 import { Progress } from '@/components/ui/progress';
@@ -13,7 +13,7 @@ import { Progress } from '@/components/ui/progress';
 interface GoalItemProps {
   goal: Goal;
   onToggleGoal: (id: string) => void;
-  onDeleteGoal: (id: string) => void;
+  onDeleteGoal: (id:string) => void;
   onEditGoal: (id: string, newText: string) => void;
   onAddSubtask: (goalId: string, text: string) => void;
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
@@ -36,7 +36,7 @@ export function GoalItem({
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(goal.text);
   const [newSubtaskText, setNewSubtaskText] = useState('');
-  const [showSubtasks, setShowSubtasks] = useState(true);
+  const [showSubtasks, setShowSubtasks] = useState(true); // Default to true if has subtasks, else doesn't matter
   const [showAddSubtask, setShowAddSubtask] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const subtaskInputRef = useRef<HTMLInputElement>(null);
@@ -50,7 +50,8 @@ export function GoalItem({
       onEditGoal(goal.id, editText.trim());
       setIsEditing(false);
     } else {
-      setEditText(goal.text);
+      // Optionally delete if text is empty, or revert
+      setEditText(goal.text); // Revert if empty
       setIsEditing(false);
     }
   };
@@ -69,8 +70,8 @@ export function GoalItem({
   };
 
   const handleAddSubtaskClick = () => {
-      setShowAddSubtask(true);
-      setShowSubtasks(true);
+      setShowAddSubtask(prev => !prev); // Toggle input display
+      if (!showSubtasks && !goal.subtasks?.length) setShowSubtasks(true); // Auto-expand if adding first subtask
   };
 
   const handleAddSubtaskSubmit = (e?: React.FormEvent) => {
@@ -78,7 +79,8 @@ export function GoalItem({
     if (newSubtaskText.trim() !== '') {
       onAddSubtask(goal.id, newSubtaskText.trim());
       setNewSubtaskText('');
-      setShowAddSubtask(false);
+      setShowAddSubtask(false); // Hide after adding
+      setShowSubtasks(true); // Ensure subtasks are shown
     }
   };
 
@@ -112,39 +114,40 @@ export function GoalItem({
   const hasSubtasks = goal.subtasks && goal.subtasks.length > 0;
   const completedSubtasks = goal.subtasks?.filter(st => st.completed).length ?? 0;
   const totalSubtasks = goal.subtasks?.length ?? 0;
+  
+  // Goal completion status for progress bar should be based on subtasks if they exist
+  const isGoalEffectivelyComplete = hasSubtasks ? (totalSubtasks > 0 && completedSubtasks === totalSubtasks) : goal.completed;
   const subtaskProgress = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : (goal.completed ? 100 : 0);
 
-  // Define progress bar color based on completion
+
   const getSubtaskProgressBarColor = (value: number): string => {
-    if (listType === 'completed' || (hasSubtasks && value === 100)) return 'bg-[hsl(var(--success))]'; // Green for completed
-    if (value < 33) return 'bg-destructive'; // Red
-    if (value < 66) return 'bg-[hsl(var(--warning))]'; // Orange/Yellow
-    return 'bg-[hsl(var(--success))]'; // Green
+    if (listType === 'completed' || (hasSubtasks && value === 100) || (!hasSubtasks && goal.completed)) return 'hsl(var(--success))';
+    const p = Math.max(0, Math.min(100, value)) / 100;
+    const hue = p * 120; // From red (0) to green (120)
+    return `hsl(${hue}, 70%, 50%)`;
   };
+  
+  const progressBarColor = getSubtaskProgressBarColor(subtaskProgress);
 
   return (
     <li className={cn(
-        "flex flex-col p-3 bg-card rounded-lg shadow-md hover:shadow-lg transition-all duration-200 group space-y-2 text-card-foreground border-l-4",
-        listType === 'today' ? 'border-primary' : 'border-[hsl(var(--success))]',
-        "animate-fade-in"
+        "flex flex-col p-3.5 bg-card rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 group space-y-2.5 border-l-[5px]",
+        listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
+        "animate-fade-in transform hover:-translate-y-0.5"
         )}>
-       {/* Main Goal Row */}
       <div className="flex items-center space-x-3">
-        {/* Icon based on state */}
-        <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center">
+        <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center">
             {hasSubtasks ? (
-               <Button variant="ghost" size="icon" onClick={() => setShowSubtasks(!showSubtasks)} className="h-6 w-6 -ml-1 text-muted-foreground hover:text-primary" aria-label={showSubtasks ? "Hide objectives" : "Show objectives"}>
-                 {showSubtasks ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+               <Button variant="ghost" size="icon" onClick={() => setShowSubtasks(!showSubtasks)} className="h-7 w-7 -ml-1 text-muted-foreground hover:text-primary rounded-full hover:bg-primary/10 transition-colors" aria-label={showSubtasks ? "Hide objectives" : "Show objectives"}>
+                 {showSubtasks ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                </Button>
-            ) : listType === 'completed' ? (
-                 <ShieldCheck className="h-5 w-5 text-[hsl(var(--success))]" onClick={() => onToggleGoal(goal.id)} cursor="pointer"/>
             ) : (
-                <ShieldQuestion className="h-5 w-5 text-primary" onClick={() => onToggleGoal(goal.id)} cursor="pointer"/>
+              <Button variant="ghost" size="icon" onClick={() => onToggleGoal(goal.id)} className={cn("h-7 w-7 -ml-1 rounded-full transition-transform duration-150 ease-in-out hover:scale-110", listType === 'completed' ? "text-success hover:bg-success/10" : "text-primary hover:bg-primary/10")} aria-label={listType === 'completed' ? "Mark as incomplete" : "Mark as complete"}>
+                {listType === 'completed' ? <CheckSquare className="h-6 w-6" /> : <Square className="h-6 w-6" />}
+              </Button>
             )}
         </div>
 
-
-        {/* Goal Text or Edit Input */}
         {isEditing ? (
           <div className="flex-grow flex items-center space-x-2">
             <Input
@@ -154,60 +157,56 @@ export function GoalItem({
               onChange={(e) => setEditText(e.target.value)}
               onKeyDown={handleKeyDown}
               onBlur={handleSave}
-              className="flex-grow h-8 bg-input/50 rounded-md px-2 text-sm" // Style input
+              className="flex-grow h-9 bg-input/60 rounded-lg px-3 text-base border-border/70 shadow-inner"
               aria-label="Edit quest text"
             />
-            {/* Save/Cancel icons could be added here if needed */}
           </div>
         ) : (
           <label
             onClick={!isEditing ? handleEdit : undefined}
             className={cn(
-              'flex-grow cursor-pointer text-sm font-medium transition-colors duration-200',
-              (listType === 'completed' && !hasSubtasks) ? 'line-through text-muted-foreground' : 'text-card-foreground',
-              (listType === 'completed' && hasSubtasks) ? 'text-muted-foreground' : 'text-card-foreground',
-              'hover:text-primary' // Indicate clickability
+              'flex-grow cursor-pointer text-base font-semibold transition-colors duration-200',
+              (listType === 'completed' && isGoalEffectivelyComplete) ? 'line-through text-muted-foreground/80' : 'text-card-foreground',
+              'hover:text-primary/80'
             )}
           >
             {goal.text}
-             {/* Show subtask count like objectives */}
              {hasSubtasks && (
-               <span className="ml-2 text-xs font-semibold text-muted-foreground">({completedSubtasks}/{totalSubtasks} Objectives)</span>
+               <span className="ml-2 text-xs font-bold text-muted-foreground opacity-80">({completedSubtasks}/{totalSubtasks} Done)</span>
              )}
           </label>
         )}
 
-         {/* Action Buttons - styled like game icons */}
         {!isEditing && (
           <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-            {/* Add Subtask Button */}
-            <Button variant="ghost" size="icon" onClick={handleAddSubtaskClick} className="h-7 w-7 hover:bg-success/20" aria-label="Add objective">
-              <Plus className="h-4 w-4 text-[hsl(var(--success))]" />
+            <Button variant="ghost" size="icon" onClick={handleAddSubtaskClick} className="h-8 w-8 rounded-full hover:bg-success/15 transform hover:scale-110 transition-all" aria-label="Add objective">
+              <Plus className="h-4.5 w-4.5 text-success" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={handleEdit} className="h-7 w-7 hover:bg-primary/20" aria-label="Edit quest">
-              <Edit className="h-4 w-4 text-primary" />
+            <Button variant="ghost" size="icon" onClick={handleEdit} className="h-8 w-8 rounded-full hover:bg-primary/15 transform hover:scale-110 transition-all" aria-label="Edit quest">
+              <Edit className="h-4.5 w-4.5 text-primary" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => onDeleteGoal(goal.id)} className="h-7 w-7 hover:bg-destructive/20" aria-label="Abandon quest">
-              <Trash2 className="h-4 w-4 text-destructive" />
+            <Button variant="ghost" size="icon" onClick={() => onDeleteGoal(goal.id)} className="h-8 w-8 rounded-full hover:bg-destructive/15 transform hover:scale-110 transition-all" aria-label="Abandon quest">
+              <Trash2 className="h-4.5 w-4.5 text-destructive" />
             </Button>
           </div>
         )}
       </div>
 
-      {/* Subtask Progress Bar - Styled like XP bar */}
-       <div className="pl-8 pr-2 mt-1"> {/* Indent progress bar */}
-           <Progress
-               value={subtaskProgress}
-               className="h-2 w-full bg-muted rounded-full border border-border overflow-hidden"
-               indicatorClassName={cn("transition-all duration-500 ease-out", getSubtaskProgressBarColor(subtaskProgress))}
-            />
-       </div>
+       {(hasSubtasks || (!hasSubtasks && listType === 'today')) && (
+         <div className="pl-[calc(1.75rem+0.75rem)] pr-1 mt-1.5"> {/* Indent progress bar: icon width + space */}
+             <Progress
+                 value={subtaskProgress}
+                 className="h-2.5 w-full bg-muted/70 rounded-full border border-border/50 shadow-inner overflow-hidden"
+                 indicatorStyle={{ backgroundColor: progressBarColor, boxShadow: `0 0 5px ${progressBarColor}` }}
+                 indicatorClassName={cn("transition-all duration-500 ease-out rounded-full")}
+              />
+         </div>
+       )}
 
 
-       {/* Add Subtask Input Area */}
        {showAddSubtask && (
-        <div className="pl-8 flex items-center space-x-2 mt-2 animate-fade-in-fast">
-          <Axe className="h-4 w-4 text-muted-foreground flex-shrink-0"/> {/* Subtask icon */}
+        <div className="pl-[calc(1.75rem+0.75rem)] flex items-center space-x-2 mt-2.5 animate-fade-in-fast">
+          <Axe className="h-4.5 w-4.5 text-muted-foreground flex-shrink-0"/>
           <Input
             ref={subtaskInputRef}
             type="text"
@@ -215,47 +214,46 @@ export function GoalItem({
             value={newSubtaskText}
             onChange={(e) => setNewSubtaskText(e.target.value)}
             onKeyDown={handleSubtaskKeyDown}
-            className="flex-grow h-7 text-xs bg-input/50 rounded-md px-2"
+            className="flex-grow h-8 text-sm bg-input/60 rounded-lg px-2.5 border-border/60 shadow-inner"
             aria-label="New objective input"
           />
-          <Button variant="ghost" size="icon" onClick={handleAddSubtaskSubmit} className="h-7 w-7 hover:bg-success/20" aria-label="Save objective">
-            <Save className="h-4 w-4 text-[hsl(var(--success))]" />
+          <Button variant="ghost" size="icon" onClick={handleAddSubtaskSubmit} className="h-8 w-8 rounded-full hover:bg-success/20 transform hover:scale-110" aria-label="Save objective">
+            <Save className="h-4 w-4 text-success" />
           </Button>
-           <Button variant="ghost" size="icon" onClick={handleCancelAddSubtask} className="h-7 w-7 hover:bg-muted-foreground/20" aria-label="Cancel adding objective">
+           <Button variant="ghost" size="icon" onClick={handleCancelAddSubtask} className="h-8 w-8 rounded-full hover:bg-muted-foreground/20 transform hover:scale-110" aria-label="Cancel adding objective">
             <X className="h-4 w-4 text-muted-foreground" />
           </Button>
         </div>
       )}
 
 
-      {/* Subtask List - styled like objectives */}
       {hasSubtasks && showSubtasks && (
-        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/50 ml-3">
+        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/60 ml-3.5 pt-1 pb-1">
           <SubtaskList
             goalId={goal.id}
             subtasks={goal.subtasks || []}
             onToggleSubtask={onToggleSubtask}
             onDeleteSubtask={onDeleteSubtask}
             onEditSubtask={onEditSubtask}
-            parentCompleted={goal.completed}
+            parentCompleted={isGoalEffectivelyComplete}
           />
         </div>
       )}
 
       <style jsx>{`
         @keyframes fade-in {
-          from { opacity: 0; transform: translateY(5px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(8px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
          @keyframes fade-in-fast {
           from { opacity: 0; transform: scale(0.95); }
           to { opacity: 1; transform: scale(1); }
         }
         .animate-fade-in {
-          animation: fade-in 0.3s ease-out forwards;
+          animation: fade-in 0.35s ease-out forwards;
         }
         .animate-fade-in-fast {
-          animation: fade-in-fast 0.2s ease-out forwards;
+          animation: fade-in-fast 0.25s ease-out forwards;
         }
       `}</style>
     </li>

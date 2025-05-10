@@ -2,132 +2,182 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* Slightly more modern/playful font */
-}
+/* Font is handled by layout.tsx using next/font */
 
 @layer base {
   :root {
-    /* Light Theme Colors - Adjusted for more vibrancy */
-    --background: 210 20% 98%; /* #F8F9FA - Slightly brighter */
-    --foreground: 224 39% 10%; /* #101727 - Deep dark blue/gray */
-    --card: 0 0% 100%; /* #FFFFFF - White */
-    --card-foreground: 224 39% 10%; /* #101727 */
+    /* Light Theme - Game Themed (as per user prompt & previous theme) */
+    --background: 220 20% 97%; /* #F9FAFB */
+    --foreground: 225 25% 10%; /* #111827 */
+    
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 225 25% 10%; /* #111827 */
+    
     --popover: 0 0% 100%; /* #FFFFFF */
-    --popover-foreground: 224 39% 10%; /* #101727 */
+    --popover-foreground: 225 25% 10%; /* #111827 */
 
-    --primary: 217 91% 60%; /* #3B82F6 - Calm blue (Keep as is) */
+    --primary: 217 91% 60%; /* #3B82F6 */
     --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --secondary: 210 20% 96%; /* #F1F3F5 - Lighter secondary */
-    --secondary-foreground: 224 39% 10%; /* #101727 */
-    --muted: 210 20% 96%; /* #F1F3F5 */
-    --muted-foreground: 215 15% 50%; /* #717D8D - Slightly softer gray */
+    
+    --secondary: 220 10% 90%; /* #E1E3E6 */
+    --secondary-foreground: 220 15% 45%; /* #6B7280 */
 
-    /* Accent Colors */
-    --accent: 45 93% 58%;   /* #FACC15 - Brighter Yellow (Highlight/Accent) */
-    --accent-foreground: 224 39% 10%; /* #101727 */
+    --muted: 220 10% 90%;   /* #E1E3E6 */
+    --muted-foreground: 220 15% 55%; /* #808792 */
 
-    --success: 145 63% 49%; /* #22C55E - Vibrant green */
+    --accent: 45 95% 55%; /* #FBBF24 */
+    --accent-foreground: 225 25% 10%; /* #111827 */
+
+    --success: 145 63% 49%; /* #22C55E */
     --success-foreground: 0 0% 100%; /* #FFFFFF */
-
-    --warning: 38 92% 56%; /* #F97316 - Warm Orange */
+    
+    --warning: 38 95% 60%; /* #FB923C */
     --warning-foreground: 0 0% 100%; /* #FFFFFF */
 
-    --destructive: 0 84% 60%; /* #EF4444 - Soft red */
+    --destructive: 0 84% 60%; /* #EF4444 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
 
-    --border: 214 20% 89%; /* #DDE1E6 - Softer border */
-    --input: 214 20% 89%; /* #DDE1E6 */
-    --ring: 217 91% 65%; /* #5C96F7 - Slightly lighter ring */
+    --border: 220 15% 85%; /* #D2D6DB */
+    --input: 0 0% 100%; 
+    --ring: 217 91% 65%; /* #5C96F7 */
 
-    /* Chart colors - Keep vibrant */
-    --chart-1: 217 91% 60%; /* #3B82F6 */
-    --chart-2: 145 63% 49%; /* #22C55E */
-    --chart-3: 45 93% 58%;   /* #FACC15 */
-    --chart-4: 38 92% 56%; /* #F97316 */
-    --chart-5: 215 15% 50%; /* #717D8D */
+    --chart-1: 217 91% 60%;
+    --chart-2: 145 63% 49%;
+    --chart-3: 45 95% 55%;
+    --chart-4: 38 95% 60%;
+    --chart-5: 220 15% 45%;
 
-    --radius: 0.75rem; /* Slightly more rounded */
+    --radius: 0.8rem; /* Game feel radius */
 
-    /* Sidebar - Light Theme */
-    --sidebar-background: 210 20% 98%; /* #F8F9FA */
-    --sidebar-foreground: 224 39% 10%; /* #101727 */
-    --sidebar-primary: 217 91% 60%; /* #3B82F6 */
-    --sidebar-primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --sidebar-accent: 0 0% 100%; /* #FFFFFF */
-    --sidebar-accent-foreground: 217 91% 60%; /* #3B82F6 */
-    --sidebar-border: 214 20% 89%; /* #DDE1E6 */
-    --sidebar-ring: 217 91% 65%; /* #5C96F7 */
+    /* Sidebar variables */
+    --sidebar-background: 220 20% 97%;
+    --sidebar-foreground: 225 25% 10%;
+    --sidebar-primary: 217 91% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 100%; /* Sidebar accent on light theme can be white */
+    --sidebar-accent-foreground: 217 91% 60%; /* Primary color text on accent */
+    --sidebar-border: 220 15% 85%;
+    --sidebar-ring: 217 91% 65%;
   }
 
   .dark {
-    /* Dark Theme Colors - Adjusted for contrast and vibrancy */
-    --background: 222 47% 11%; /* #111827 - Keep dark */
-    --foreground: 210 40% 96%; /* #F0F4F8 - Lighter text */
-    --card: 222 47% 15%; /* #182133 - Slightly lighter card */
-    --card-foreground: 210 40% 96%; /* #F0F4F8 */
-    --popover: 222 47% 15%; /* #182133 */
-    --popover-foreground: 210 40% 96%; /* #F0F4F8 */
+    /* Dark Theme - Game Themed */
+    --background: 222 40% 12%; 
+    --foreground: 210 30% 95%; 
 
-    --primary: 217 91% 65%; /* #5C96F7 - Brighter blue */
-    --primary-foreground: 222 47% 11%; /* #111827 */
-    --secondary: 222 47% 20%; /* #212E47 - Darker secondary */
-    --secondary-foreground: 210 40% 96%; /* #F0F4F8 */
-    --muted: 222 47% 20%; /* #212E47 */
-    --muted-foreground: 215 20% 65%; /* #8A99AD - Lighter muted text */
+    --card: 222 35% 18%; 
+    --card-foreground: 210 30% 95%;
 
-    /* Accent Colors */
-    --accent: 45 93% 58%;   /* #FACC15 - Yellow */
-    --accent-foreground: 222 47% 11%; /* #111827 */
+    --popover: 222 35% 16%; 
+    --popover-foreground: 210 30% 95%;
 
-    --success: 145 58% 59%; /* #4ADE80 - Lighter Green */
-    --success-foreground: 222 47% 11%; /* #111827 */
+    --primary: 217 91% 65%; 
+    --primary-foreground: 225 25% 10%; 
+    
+    --secondary: 222 30% 25%; 
+    --secondary-foreground: 210 25% 70%; 
 
-    --warning: 38 95% 66%; /* #FB923C - Lighter Orange */
-    --warning-foreground: 222 47% 11%; /* #111827 */
+    --muted: 222 30% 25%; 
+    --muted-foreground: 210 25% 60%; 
 
-    --destructive: 0 72% 51%; /* #F87171 - Lighter Red */
-    --destructive-foreground: 210 40% 96%; /* #F0F4F8 */
+    --accent: 45 95% 60%; 
+    --accent-foreground: 225 25% 10%; 
 
-    --border: 217 33% 25%; /* #2C3A57 - Softer dark border */
-    --input: 217 33% 25%; /* #2C3A57 */
-    --ring: 217 91% 70%; /* #60A5FA - Lighter ring */
+    --success: 145 60% 55%; 
+    --success-foreground: 225 25% 10%; 
 
-    /* Lighter Chart colors */
-    --chart-1: 217 91% 65%; /* #5C96F7 */
-    --chart-2: 145 58% 59%; /* #4ADE80 */
-    --chart-3: 45 93% 58%;   /* #FACC15 */
-    --chart-4: 38 95% 66%; /* #FB923C */
-    --chart-5: 215 20% 65%; /* #8A99AD */
+    --warning: 38 95% 65%; 
+    --warning-foreground: 225 25% 10%; 
+    
+    --destructive: 0 75% 65%; 
+    --destructive-foreground: 225 25% 10%; 
 
-    --radius: 0.75rem; /* Slightly more rounded */
+    --border: 222 25% 30%; 
+    --input: 222 35% 18%; 
+    --ring: 217 91% 70%; 
 
-    /* Sidebar - Dark Theme */
-    --sidebar-background: 222 47% 11%; /* #111827 */
-    --sidebar-foreground: 210 40% 96%; /* #F0F4F8 */
-    --sidebar-primary: 217 91% 65%; /* #5C96F7 */
-    --sidebar-primary-foreground: 222 47% 11%; /* #111827 */
-    --sidebar-accent: 222 47% 20%; /* #212E47 */
-    --sidebar-accent-foreground: 217 91% 70%; /* #60A5FA */
-    --sidebar-border: 217 33% 25%; /* #2C3A57 */
-    --sidebar-ring: 217 91% 70%; /* #60A5FA */
+    --chart-1: 217 91% 65%;
+    --chart-2: 145 60% 55%;
+    --chart-3: 45 95% 60%;
+    --chart-4: 38 95% 65%;
+    --chart-5: 210 25% 70%;
+
+    /* --radius defined globally */
+
+    /* Sidebar variables - Dark Theme */
+    --sidebar-background: 222 40% 12%; /* Match main dark background */
+    --sidebar-foreground: 210 30% 95%;
+    --sidebar-primary: 217 91% 65%; /* Match main dark primary */
+    --sidebar-primary-foreground: 225 25% 10%;
+    --sidebar-accent: 222 30% 25%; /* Darker accent for sidebar */
+    --sidebar-accent-foreground: 217 91% 70%; /* Brighter text on dark accent */
+    --sidebar-border: 222 25% 30%;
+    --sidebar-ring: 217 91% 70%;
   }
+}
 
+@layer base {
   * {
     @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
     min-height: 100vh;
-    /* Optional: Add a subtle gradient or texture for a game-like background */
-    /* background-image: linear-gradient(to bottom right, hsl(var(--background)), hsl(var(--secondary))); */
+    /* Game-like background gradient, can be enabled if desired */
+    /* background-image: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--secondary)) 100%); */
+    transition: background-color 0.3s ease, color 0.3s ease; /* Smooth theme transitions */
+  }
+  
+  /* General interactive elements styling for game feel */
+  button, a, input[type="checkbox"], input[type="radio"] {
+    @apply transition-all duration-150 ease-out; /* Faster transitions */
+  }
+  button:hover, a:hover {
+    /* Consider more specific hover effects per component rather than global scale */
+    /* @apply transform scale-105; */ /* Removed for now to avoid conflicts */
+  }
+  button:active, a:active {
+    @apply transform scale-95; /* Keep click feedback */
+  }
+
+  /* Custom scrollbar for a more game-like feel */
+  ::-webkit-scrollbar {
+    width: 8px; 
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--muted) / 0.3); 
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--primary) / 0.6); 
+    border-radius: 10px;
+    border: 1px solid hsl(var(--muted) / 0.3); 
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary));
   }
 }
 
-@layer components {
-  /* Add custom game-like styles here if needed */
-  .progress-bar-game {
-    /* Example: Applying a gradient using theme colors */
-    background-image: linear-gradient(to right, hsl(var(--accent)), hsl(var(--warning)));
-  }
+/* Utility classes for game-like text effects */
+.game-text-glow-primary {
+  text-shadow: 0 0 4px hsl(var(--primary) / 0.6), 0 0 8px hsl(var(--primary) / 0.4), 0 0 12px hsl(var(--primary) / 0.2);
 }
+.game-text-glow-accent {
+  text-shadow: 0 0 4px hsl(var(--accent) / 0.6), 0 0 8px hsl(var(--accent) / 0.4), 0 0 12px hsl(var(--accent) / 0.2);
+}
+
+/* Utility class for interactive card hover effects */
+.card-interactive-hover {
+  @apply transition-all duration-300 ease-out;
+}
+.card-interactive-hover:hover {
+  @apply transform -translate-y-1 scale-[1.02]; /* Subtle lift and scale */
+  box-shadow: 0 8px 20px -5px hsl(var(--primary) / 0.25), 0 4px 10px -6px hsl(var(--primary) / 0.2);
+}
+.dark .card-interactive-hover:hover {
+   box-shadow: 0 8px 20px -5px hsl(var(--primary) / 0.35), 0 4px 10px -6px hsl(var(--primary) / 0.3);
+}
+
+/* Keyframes like pulse-glow and spin-slow are defined in tailwind.config.ts */
+/* and should be used via utility classes like animate-pulse-glow, animate-spin-slow */

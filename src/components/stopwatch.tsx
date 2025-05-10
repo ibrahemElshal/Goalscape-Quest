@@ -4,11 +4,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Play, Pause, RotateCcw, Flag, Timer as TimerIcon } from 'lucide-react'; // Removed Trash2 - laps handled differently now
+import { Play, Pause, RotateCcw, Flag, Timer as TimerIcon, ListChecks } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { formatMilliseconds } from '@/lib/utils'; // Import formatting function
+import { formatMilliseconds } from '@/lib/utils';
 
 // Type for Lap entries
 interface Lap {
@@ -21,26 +21,24 @@ const LOCAL_STORAGE_STOPWATCH_LAPS = 'stopwatchLaps';
 const LOCAL_STORAGE_STOPWATCH_TIME = 'stopwatchTime';
 const LOCAL_STORAGE_STOPWATCH_ACTIVE = 'stopwatchActive';
 const LOCAL_STORAGE_STOPWATCH_START_TIME = 'stopwatchStartTime';
-const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime'; // Track when it was paused
+const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime';
 
 
 interface StopwatchProps {
-    /** Callback function triggered when the stopwatch is stopped (paused or reset). Passes the elapsed time in ms. */
     onStop?: (elapsedTimeMs: number) => void;
 }
 
 
 export function Stopwatch({ onStop }: StopwatchProps) {
-    const [time, setTime] = useState<number>(0); // Time in milliseconds
+    const [time, setTime] = useState<number>(0);
     const [isActive, setIsActive] = useState<boolean>(false);
     const [laps, setLaps] = useState<Lap[]>([]);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
-    const startTimeRef = useRef<number>(0); // Stores the timestamp when the timer last started/resumed
-    const lastLapTimeRef = useRef<number>(0); // Stores the total time at the last lap
+    const startTimeRef = useRef<number>(0);
+    const lastLapTimeRef = useRef<number>(0);
     const [isMounted, setIsMounted] = useState(false);
     const { toast } = useToast();
 
-    // Handle client-side mount and load state
     useEffect(() => {
         setIsMounted(true);
         if (typeof window === 'undefined') return;
@@ -61,35 +59,25 @@ export function Stopwatch({ onStop }: StopwatchProps) {
 
         let shouldBeActive = storedActive === 'true';
 
-        // If it was stored as active, calculate the time elapsed since it was last paused
         if (shouldBeActive && storedPausedTime) {
-            const pauseTimestamp = parseInt(storedPausedTime, 10);
-            if (!isNaN(pauseTimestamp)) {
-                 // This means the browser was closed while active. We need to calculate the time elapsed since pause.
-                 // However, typically for a stopwatch, time doesn't accrue offline.
-                 // So, we'll just restore the time it had *when* it was paused.
-                 shouldBeActive = false; // Treat it as paused upon reload
-                 // console.log("Stopwatch was active on close. Restoring paused state.");
-            } else {
-                 shouldBeActive = false; // Invalid pause timestamp, treat as paused
-            }
+            shouldBeActive = false; 
         } else if (shouldBeActive && storedStartTime) {
-            // If it was active and has a start time (but no pause time), calculate current time
             const startTimestamp = parseInt(storedStartTime, 10);
             if (!isNaN(startTimestamp)) {
                 initialTime = Date.now() - startTimestamp;
+                 // Store the effective start time based on loaded time and current time
+                startTimeRef.current = Date.now() - initialTime;
             } else {
-                shouldBeActive = false; // Invalid start timestamp
+                shouldBeActive = false;
             }
+        } else {
+             // If not active but has time, this means it was paused. Start time needs to be based on this.
+            startTimeRef.current = Date.now() - initialTime;
         }
 
 
         setTime(initialTime);
         setIsActive(shouldBeActive);
-
-        if (shouldBeActive && storedStartTime) {
-            startTimeRef.current = parseInt(storedStartTime, 10);
-        }
 
 
         if (storedLaps) {
@@ -98,7 +86,6 @@ export function Stopwatch({ onStop }: StopwatchProps) {
                 if (Array.isArray(parsedLaps)) {
                     setLaps(parsedLaps);
                     if (parsedLaps.length > 0) {
-                        // Ensure lastLapTimeRef is correct based on the last lap's total time
                         lastLapTimeRef.current = parsedLaps.reduce((max, lap) => Math.max(max, lap.totalTime), 0);
                     } else {
                         lastLapTimeRef.current = 0;
@@ -110,53 +97,44 @@ export function Stopwatch({ onStop }: StopwatchProps) {
             }
         }
 
-        // Cleanup interval on unmount
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, []); // Run only on mount
+    }, []); 
 
-    // Stopwatch Interval Logic
     useEffect(() => {
         if (isMounted && isActive) {
-            // If startTimeRef hasn't been set correctly (e.g., after reload), set it now
-             if (startTimeRef.current === 0) {
+            if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current) !== time) {
                startTimeRef.current = Date.now() - time;
             }
 
             timerRef.current = setInterval(() => {
                 setTime(Date.now() - startTimeRef.current);
-            }, 10); // Update every 10ms for smoother display
+            }, 10); 
 
-            // Clear paused time when starting
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
 
         } else {
             if (timerRef.current) clearInterval(timerRef.current);
-            // If paused explicitly or implicitly (like on reload), store pause time
              if (isMounted && !isActive && time > 0) {
                 localStorage.setItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME, Date.now().toString());
              }
         }
 
-        // Cleanup interval when isActive changes or component unmounts
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, [isActive, isMounted, time]); // Rerun effect if isActive or isMounted changes
+    }, [isActive, isMounted, time]);
 
 
-    // Save state to localStorage
     useEffect(() => {
         if (isMounted && typeof window !== 'undefined') {
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_TIME, time.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_ACTIVE, isActive.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_LAPS, JSON.stringify(laps));
             if (isActive) {
-                // Store the definitive start time when active
                 localStorage.setItem(LOCAL_STORAGE_STOPWATCH_START_TIME, startTimeRef.current.toString());
             } else {
-                // Clear start time if not active
                 localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
             }
         }
@@ -164,9 +142,9 @@ export function Stopwatch({ onStop }: StopwatchProps) {
 
     const handleStart = useCallback(() => {
          if (!isActive) {
-            startTimeRef.current = Date.now() - time; // Calculate start time based on current time
+            startTimeRef.current = Date.now() - time;
             setIsActive(true);
-            toast({ title: "Stopwatch Started", description: "Time is ticking!", variant: "default" });
+            toast({ title: "⏱️ Stopwatch Started", description: "Time is racing!", variant: "default" });
          }
     }, [isActive, time, toast]);
 
@@ -174,20 +152,19 @@ export function Stopwatch({ onStop }: StopwatchProps) {
          if (isActive) {
             setIsActive(false);
              if (timerRef.current) clearInterval(timerRef.current);
-             toast({ title: "Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
-             onStop?.(time); // Trigger onStop callback
+             toast({ title: "⏸️ Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
+             onStop?.(time);
          }
     }, [isActive, time, toast, onStop]);
 
     const handleReset = useCallback(() => {
-        const finalTime = time; // Capture time before resetting
+        const finalTime = time;
         setIsActive(false);
         setTime(0);
         setLaps([]);
         lastLapTimeRef.current = 0;
         startTimeRef.current = 0;
         if (timerRef.current) clearInterval(timerRef.current);
-        // Clear specific stopwatch storage
         if (typeof window !== 'undefined') {
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
@@ -195,14 +172,14 @@ export function Stopwatch({ onStop }: StopwatchProps) {
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         }
-        toast({ title: "Stopwatch Reset", description: "Ready for a new run!" });
-        if (finalTime > 0) { // Only trigger onStop if time actually elapsed
+        toast({ title: "🔄 Stopwatch Reset", description: "Ready for a new time trial!" });
+        if (finalTime > 0) {
             onStop?.(finalTime);
         }
-    }, [toast, onStop, time]); // Include time in dependencies for finalTime capture
+    }, [toast, onStop, time]);
 
      const handleLap = useCallback(() => {
-        if (!isActive || time === 0) return; // Can only lap while running and after time > 0
+        if (!isActive || time === 0) return;
 
         const currentTotalTime = time;
         const lapTime = currentTotalTime - lastLapTimeRef.current;
@@ -211,80 +188,76 @@ export function Stopwatch({ onStop }: StopwatchProps) {
             lapTime: lapTime,
             totalTime: currentTotalTime,
         };
-        setLaps(prevLaps => [newLap, ...prevLaps]); // Add new lap to the beginning
+        setLaps(prevLaps => [newLap, ...prevLaps]);
         lastLapTimeRef.current = currentTotalTime;
-        toast({ title: `Lap ${newLap.lapNumber}`, description: `Time: ${formatMilliseconds(lapTime)}` });
+        toast({ title: `🚩 Lap ${newLap.lapNumber}`, description: `Time: ${formatMilliseconds(lapTime)}` });
     }, [isActive, time, laps, toast]);
 
 
     return (
-        <div className="flex flex-col items-center space-y-5 p-4 rounded-lg">
-            {/* Stopwatch Display - Large and clear */}
-            <div className="text-7xl font-mono font-bold text-secondary-foreground tracking-wider tabular-nums shadow-text-glow-secondary">
+        <div className="flex flex-col items-center space-y-6 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
+            <div className="text-7xl md:text-8xl font-mono font-extrabold text-secondary-foreground tracking-wider tabular-nums text-shadow-glow-secondary">
                 {isMounted ? formatMilliseconds(time) : '00:00:00.00'}
             </div>
 
-            {/* Control Buttons */}
-            <div className="flex space-x-4 items-center">
+            <div className="flex space-x-3 md:space-x-4 items-center">
                 {!isActive ? (
-                    <Button onClick={handleStart} variant="default" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32 bg-gradient-to-r from-success to-green-400 text-success-foreground">
+                    <Button onClick={handleStart} variant="default" size="lg" className="rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3 bg-gradient-to-br from-success to-green-500 text-success-foreground">
                         <Play className="h-6 w-6 mr-2" />
-                        <span>Start</span>
+                        <span className="font-bold text-base">Start</span>
                     </Button>
                 ) : (
-                    <Button onClick={handlePause} variant="destructive" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32">
+                    <Button onClick={handlePause} variant="destructive" size="lg" className="rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3">
                         <Pause className="h-6 w-6 mr-2" />
-                        <span>Pause</span>
+                        <span className="font-bold text-base">Pause</span>
                     </Button>
                 )}
-                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={!isActive || time === 0}>
+                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3 border-2 border-secondary hover:border-secondary-foreground/50">
                     <Flag className="h-6 w-6 mr-2" />
-                    <span>Lap</span>
+                    <span className="font-bold text-base">Lap</span>
                 </Button>
-                <Button onClick={handleReset} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 transition-transform w-32" disabled={time === 0 && !isActive}>
-                    <RotateCcw className="h-6 w-6 mr-2" />
-                    <span>Reset</span>
+                <Button onClick={handleReset} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3 border-2 hover:border-primary/70">
+                    <RotateCcw className="h-6 w-6 mr-2 group-hover:animate-spin-slow" />
+                    <span className="font-bold text-base">Reset</span>
                 </Button>
             </div>
 
-             {/* Laps Display */}
             {laps.length > 0 && (
-                <div className="w-full max-w-md mt-6">
-                    <h3 className="text-lg font-semibold mb-2 text-center text-muted-foreground flex items-center justify-center gap-2">
-                        <TimerIcon size={18} /> Lap Times {/* Use TimerIcon */}
+                <div className="w-full max-w-lg mt-6 bg-card/70 p-4 rounded-lg shadow-lg border border-border/40">
+                    <h3 className="text-lg font-semibold mb-3 text-center text-muted-foreground flex items-center justify-center gap-2">
+                        <ListChecks size={20} className="text-primary" /> Lap Records
                     </h3>
-                    <Separator className="mb-3 bg-border/50" />
-                    <ScrollArea className="h-[150px] w-full rounded-md border border-border bg-background/50 p-3 shadow-inner">
+                    <Separator className="mb-3 bg-border/30" />
+                    <ScrollArea className="h-[160px] w-full rounded-md border border-border/30 bg-background/60 p-3 shadow-inner">
                         <table className="w-full text-sm text-left tabular-nums">
-                            <thead className="sticky top-0 bg-background/80 backdrop-blur-sm">
-                                <tr className="border-b border-border/30 text-muted-foreground">
-                                    <th className="py-2 font-medium text-center">Lap</th>
-                                    <th className="py-2 font-medium text-right">Lap Time</th>
-                                    <th className="py-2 font-medium text-right">Total Time</th>
+                            <thead className="sticky top-0 bg-background/90 backdrop-blur-sm z-10">
+                                <tr className="border-b border-border/40 text-muted-foreground">
+                                    <th className="py-2.5 px-2 font-semibold text-center text-xs uppercase tracking-wider">Lap No.</th>
+                                    <th className="py-2.5 px-2 font-semibold text-right text-xs uppercase tracking-wider">Split Time</th>
+                                    <th className="py-2.5 px-2 font-semibold text-right text-xs uppercase tracking-wider">Total Time</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {laps.map((lap) => (
-                                    <tr key={lap.lapNumber} className="border-b border-border/20 last:border-b-0 hover:bg-muted/20">
-                                        <td className="py-1.5 text-center font-medium text-foreground">{lap.lapNumber}</td>
-                                        <td className="py-1.5 text-right text-foreground/90">+{formatMilliseconds(lap.lapTime)}</td>
-                                        <td className="py-1.5 text-right text-foreground">{formatMilliseconds(lap.totalTime)}</td>
+                                    <tr key={lap.lapNumber} className="border-b border-border/20 last:border-b-0 hover:bg-muted/30 transition-colors duration-150">
+                                        <td className="py-2 px-2 text-center font-medium text-foreground/90">{lap.lapNumber}</td>
+                                        <td className="py-2 px-2 text-right text-foreground/80 font-mono">+{formatMilliseconds(lap.lapTime)}</td>
+                                        <td className="py-2 px-2 text-right text-foreground font-mono font-semibold">{formatMilliseconds(lap.totalTime)}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                        {laps.length === 0 && <p className="text-center text-muted-foreground italic py-4">No laps recorded yet.</p>}
+                        {laps.length === 0 && <p className="text-center text-muted-foreground italic py-5">No laps recorded yet. Start timing!</p>}
                     </ScrollArea>
                 </div>
             )}
 
-             {/* Add Text Glow Style specific to stopwatch */}
              <style jsx>{`
-                 .shadow-text-glow-secondary {
-                     text-shadow: 0 0 8px hsla(var(--secondary-foreground), 0.3), 0 0 16px hsla(var(--secondary-foreground), 0.2);
+                 .text-shadow-glow-secondary {
+                     text-shadow: 0 0 10px hsl(var(--secondary-foreground), 0.4), 0 0 20px hsl(var(--secondary-foreground), 0.2);
                  }
-                 .dark .shadow-text-glow-secondary {
-                      text-shadow: 0 0 10px hsla(var(--secondary-foreground), 0.5), 0 0 20px hsla(var(--secondary-foreground), 0.3);
+                 .dark .text-shadow-glow-secondary {
+                      text-shadow: 0 0 12px hsl(var(--secondary-foreground), 0.6), 0 0 24px hsl(var(--secondary-foreground), 0.3);
                  }
             `}</style>
         </div>
