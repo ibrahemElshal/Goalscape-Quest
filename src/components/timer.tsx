@@ -55,27 +55,27 @@ const GUILT_QUESTIONS = [
   {
     id: 'q1',
     text: "Will breaking focus now bring me closer to the future I keep dreaming about—or further away?",
-    icon: <Brain className="h-7 w-7 text-warning" />
+    icon: <Brain className="h-7 w-7 text-warning animate-pulse-glow" />
   },
   {
     id: 'q2',
     text: "Would my future self thank me—or be disappointed—for quitting at this moment?",
-    icon: <Users className="h-7 w-7 text-warning" />
+    icon: <Users className="h-7 w-7 text-warning animate-pulse-glow" />
   },
   {
     id: 'q3',
     text: "Is this break truly necessary, or am I just running from discomfort and discipline?",
-    icon: <Zap className="h-7 w-7 text-warning" />
+    icon: <Zap className="h-7 w-7 text-warning animate-pulse-glow" />
   },
   {
     id: 'q4',
     text: "How many times have I promised myself I’d change—only to do this again?",
-    icon: <Repeat className="h-7 w-7 text-warning" />
+    icon: <Repeat className="h-7 w-7 text-warning animate-pulse-glow" />
   },
   {
     id: 'q5',
     text: "If someone I admire saw me giving up now, how would I explain it to them?",
-    icon: <Eye className="h-7 w-7 text-warning" />
+    icon: <Eye className="h-7 w-7 text-warning animate-pulse-glow" />
   },
 ];
 
@@ -535,5 +535,6 @@ export function Timer({ onTimerComplete }: TimerProps) {
     </div>
   );
 }
+
 
 
