@@ -11,16 +11,18 @@ import { Stopwatch } from '@/components/stopwatch';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle } from 'lucide-react'; // Added Trophy, HelpCircle
+import { Input } from '@/components/ui/input'; // Added Input import
+import { Label } from '@/components/ui/label'; // Added Label import
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, Layers } from 'lucide-react'; // Added Target, Layers
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
-import { cn, formatMilliseconds } from '@/lib/utils'; // Import formatMilliseconds
-import type { TitleDefinition, EarnedBadge } from '@/types/titles'; // Import title types
-import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titles'; // Import title definitions and helper
-import { AchievementTracker } from '@/components/achievement-tracker'; // Import the new component
-import { useToast } from '@/hooks/use-toast'; // Import useToast
-import { TitleInfoPopover } from '@/components/title-info-popover'; // Import the new popover
+import { cn, formatMilliseconds } from '@/lib/utils';
+import type { TitleDefinition, EarnedBadge } from '@/types/titles';
+import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titles';
+import { AchievementTracker } from '@/components/achievement-tracker';
+import { useToast } from '@/hooks/use-toast';
+import { TitleInfoPopover } from '@/components/title-info-popover';
 
 // Local Storage Keys
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -30,6 +32,9 @@ const LOCAL_STORAGE_QUOTE = 'dailyQuote';
 const LOCAL_STORAGE_QUOTE_DATE = 'quoteDate';
 const LOCAL_STORAGE_TOTAL_STUDY_TIME = 'totalStudyTimeMs';
 const LOCAL_STORAGE_EARNED_BADGES = 'earnedBadges';
+const LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME = 'dailyGoalStudyTime';
+const LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY = 'achievedStudyTimeTodayMs';
+const LOCAL_STORAGE_DEVELOPMENT_PROGRESS = 'developmentProgressValue';
 
 
 export default function Home() {
@@ -41,13 +46,18 @@ export default function Home() {
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const { theme, setTheme } = useTheme();
-  const { toast } = useToast(); // Initialize toast
+  const { toast } = useToast();
 
   // Gamification State
   const [totalStudyTimeMs, setTotalStudyTimeMs] = useState<number>(0);
   const [earnedBadges, setEarnedBadges] = useState<EarnedBadge[]>([]);
   const [currentSessionTitle, setCurrentSessionTitle] = useState<TitleDefinition | null>(null);
   const [currentTotalTitle, setCurrentTotalTitle] = useState<TitleDefinition | null>(null);
+
+  // New state for goal study time and development progress
+  const [dailyGoalStudyTime, setDailyGoalStudyTime] = useState<number>(60); // Default 60 minutes
+  const [achievedStudyTimeTodayMs, setAchievedStudyTimeTodayMs] = useState<number>(0); // Default 0 ms
+  const [developmentProgressValue, setDevelopmentProgressValue] = useState<number>(25); // Default 25%
 
   useEffect(() => {
     setIsMounted(true);
@@ -75,6 +85,9 @@ export default function Home() {
     const today = new Date().toDateString();
     if (storedLastVisit && storedLastVisit !== today) {
       setShowResetDialog(true);
+      // Reset achieved study time for the new day
+      setAchievedStudyTimeTodayMs(0);
+      localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
     } else {
        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today);
     }
@@ -102,15 +115,33 @@ export default function Home() {
       if (storedTotalTime) loadedTotalTime = parseInt(storedTotalTime, 10);
       if (storedBadges) loadedBadges = JSON.parse(storedBadges);
     } catch(error) { console.error("Error parsing gamification data:", error); }
-    setTotalStudyTimeMs(loadedTotalTime || 0); // Ensure it's a number
+    setTotalStudyTimeMs(loadedTotalTime || 0);
     setEarnedBadges(loadedBadges);
+
+    // Load new state values
+    const storedDailyGoalStudyTime = localStorage.getItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME);
+    if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10));
+
+    const storedAchievedStudyTimeToday = localStorage.getItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY);
+     if (storedAchievedStudyTimeToday) {
+        const parsedAchievedTime = parseInt(storedAchievedStudyTimeToday, 10);
+        // Only update if the visit is for today, otherwise it's reset above
+        if (storedLastVisit === today) {
+            setAchievedStudyTimeTodayMs(parsedAchievedTime);
+        }
+    }
+
+
+    const storedDevProgress = localStorage.getItem(LOCAL_STORAGE_DEVELOPMENT_PROGRESS);
+    if (storedDevProgress) setDevelopmentProgressValue(parseInt(storedDevProgress, 10));
+
 
     // Calculate initial titles based on loaded data
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
     // Session title is ephemeral, so it starts as null on load
 
      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted]); // Run only once on mount
+  }, [isMounted]);
 
   // --- Save Data Effects ---
   useEffect(() => {
@@ -144,6 +175,23 @@ export default function Home() {
       } catch (error) { console.error("Error saving badges:", error); }
   }, [earnedBadges, isMounted]);
 
+  // Save new state values
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString());
+  }, [dailyGoalStudyTime, isMounted]);
+
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, achievedStudyTimeTodayMs.toString());
+  }, [achievedStudyTimeTodayMs, isMounted]);
+
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    localStorage.setItem(LOCAL_STORAGE_DEVELOPMENT_PROGRESS, developmentProgressValue.toString());
+  }, [developmentProgressValue, isMounted]);
+
+
   // --- Fetch Motivational Quote ---
   const fetchQuote = useCallback(async () => {
     setIsLoadingQuote(true);
@@ -176,27 +224,53 @@ export default function Home() {
           completedItems += goal.subtasks.filter(st => st.completed).length;
         } else {
           totalItems += 1;
-          if (currentCompletedGoals.some(cg => cg.id === goal.id) || (goal.completed && !goal.subtasks?.length)) {
+          // Check if the goal is in currentGoals AND marked completed, or if it's in completedGoals
+          if ((currentGoals.some(cg => cg.id === goal.id && cg.completed) && !goal.subtasks?.length) || currentCompletedGoals.some(cg => cg.id === goal.id) ) {
             completedItems += 1;
           }
         }
       });
     };
-    countItems(currentGoals);
-    currentCompletedGoals.forEach(goal => { // Count fully completed items
+    countItems(currentGoals); // Count items in the 'today' list (some might be completed main goals without subtasks)
+    
+    // Add items from the 'completed' list to totals, ensuring they are counted correctly
+    currentCompletedGoals.forEach(goal => {
        if (goal.subtasks && goal.subtasks.length > 0) {
-           totalItems += goal.subtasks.length;
-           completedItems += goal.subtasks.length;
+           // If it has subtasks, it means it was moved here because all subtasks were done.
+           // These were already counted by countItems if it was in `goals` before moving.
+           // To avoid double counting, we only add to totalItems if it wasn't in `goals` originally
+           // For simplicity and correctness, let's adjust the logic:
+           // The `totalItems` should be the sum of all actionable items (goals or subtasks).
+           // `completedItems` is the sum of those that are done.
+           // This logic gets complex with moves between lists.
+           // A simpler way: recalculate total and completed from scratch.
        } else {
-           totalItems += 1;
-           completedItems += 1;
+           // This goal was completed directly.
+           // If it wasn't already counted (e.g. if it was directly added to completed or somehow missed)
        }
     });
+
+    // Recalculate total and completed from scratch for clarity
+    totalItems = 0;
+    completedItems = 0;
+    [...currentGoals, ...currentCompletedGoals].forEach(goal => {
+        if (goal.subtasks && goal.subtasks.length > 0) {
+            totalItems += goal.subtasks.length;
+            completedItems += goal.subtasks.filter(st => st.completed).length;
+        } else {
+            totalItems += 1;
+            if (goal.completed) {
+                completedItems +=1;
+            }
+        }
+    });
+
+
     const newProgress = totalItems === 0 ? 0 : Math.min(100, Math.max(0, Math.round((completedItems / totalItems) * 100)));
     setProgress(newProgress);
   }, []);
 
-  // --- Goal Management Functions (No changes needed) ---
+  // --- Goal Management Functions ---
     const addGoal = (text: string) => {
     const newGoal: Goal = { id: Date.now().toString(), text, completed: false, subtasks: [] };
     setGoals(prev => [newGoal, ...prev]);
@@ -224,7 +298,7 @@ export default function Home() {
     else setCompletedGoals(updateList);
   };
 
-  // --- Subtask Management Functions (No changes needed) ---
+  // --- Subtask Management Functions ---
    const addSubtask = (goalId: string, text: string) => {
     const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false };
     let parentGoalListType: 'today' | 'completed' | null = null;
@@ -232,9 +306,13 @@ export default function Home() {
     if (parentGoal) parentGoalListType = 'today';
     else { parentGoal = completedGoals.find(g => g.id === goalId); if (parentGoal) parentGoalListType = 'completed'; }
     if (!parentGoal || !parentGoalListType) return;
-    const updatedParentGoal: Goal = { ...parentGoal, subtasks: [...(parentGoal.subtasks || []), newSubtask], completed: false };
-    if (parentGoalListType === 'today') setGoals(prev => prev.map(g => g.id === goalId ? updatedParentGoal : g));
-    else { setCompletedGoals(prev => prev.filter(g => g.id !== goalId)); setGoals(prev => [updatedParentGoal, ...prev]); }
+    const updatedParentGoal: Goal = { ...parentGoal, subtasks: [...(parentGoal.subtasks || []), newSubtask], completed: false }; // Parent is not completed if new subtask added
+    if (parentGoalListType === 'today') {
+        setGoals(prev => prev.map(g => g.id === goalId ? updatedParentGoal : g));
+    } else { // If parent was in completed, adding subtask means it's no longer fully complete
+        setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+        setGoals(prev => [updatedParentGoal, ...prev]);
+    }
   };
   const toggleSubtask = (goalId: string, subtaskId: string) => {
     let parentGoal: Goal | undefined; let parentListType: 'today' | 'completed' | undefined;
@@ -255,12 +333,23 @@ export default function Home() {
     if (!parentGoal || !parentListType) return;
     const updatedSubtasks = parentGoal.subtasks?.filter(st => st.id !== subtaskId) || [];
     const hasRemainingSubtasks = updatedSubtasks.length > 0;
-    const allRemainingSubtasksCompleted = hasRemainingSubtasks && updatedSubtasks.every(st => st.completed);
-    const newParentCompletedStatus = hasRemainingSubtasks ? allRemainingSubtasksCompleted : (parentGoal.subtasks?.length === 1 ? false : parentGoal.completed);
+    // A goal is completed if it has no subtasks and is marked completed OR if it has subtasks and ALL are completed.
+    const allRemainingSubtasksCompleted = hasRemainingSubtasks ? updatedSubtasks.every(st => st.completed) : false;
+    const newParentCompletedStatus = hasRemainingSubtasks ? allRemainingSubtasksCompleted : (updatedSubtasks.length === 0 ? parentGoal.completed : false) ;
+
     const updatedGoal: Goal = { ...parentGoal, subtasks: updatedSubtasks, completed: newParentCompletedStatus };
-    if (newParentCompletedStatus && parentListType === 'today') { setGoals(prev => prev.filter(g => g.id !== goalId)); setCompletedGoals(prev => [updatedGoal, ...prev]); }
-    else if (!newParentCompletedStatus && parentListType === 'completed') { setCompletedGoals(prev => prev.filter(g => g.id !== goalId)); setGoals(prev => [updatedGoal, ...prev]); }
-    else { if (parentListType === 'today') setGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g)); else setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g)); }
+
+    // Logic to move parent goal if its completion status changes due to subtask deletion
+    if (newParentCompletedStatus && parentListType === 'today' && hasRemainingSubtasks) { // All subtasks now complete
+        setGoals(prev => prev.filter(g => g.id !== goalId));
+        setCompletedGoals(prev => [updatedGoal, ...prev]);
+    } else if (!newParentCompletedStatus && parentListType === 'completed') { // Was complete, now not (e.g. last subtask deleted or one became incomplete)
+        setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
+        setGoals(prev => [updatedGoal, ...prev]);
+    } else { // Stays in the same list
+        if (parentListType === 'today') setGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+        else setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
+    }
   };
   const editSubtask = (goalId: string, subtaskId: string, newText: string) => {
     const updateGoalList = (list: Goal[]) => list.map(goal => { if (goal.id === goalId) { const updatedSubtasks = goal.subtasks?.map(st => st.id === subtaskId ? { ...st, text: newText } : st) || []; return { ...goal, subtasks: updatedSubtasks }; } return goal; });
@@ -269,37 +358,51 @@ export default function Home() {
   };
 
 
-  // --- Daily Reset Actions (No changes needed) ---
+  // --- Daily Reset Actions ---
   const handleReviewGoals = () => {
     const goalsToReview = completedGoals.map(g => ({ ...g, completed: false, subtasks: g.subtasks?.map(st => ({ ...st, completed: false })) }));
     setGoals(prev => [...goalsToReview, ...prev]);
     setCompletedGoals([]); setShowResetDialog(false);
-    if (typeof window !== 'undefined') localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+    if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+        setAchievedStudyTimeTodayMs(0); // Reset daily study time
+        localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
+    }
   };
   const handleClearGoals = () => {
     setCompletedGoals([]); setShowResetDialog(false);
-    if (typeof window !== 'undefined') localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+     if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+        setAchievedStudyTimeTodayMs(0); // Reset daily study time
+        localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
+    }
   };
    const handleKeepGoals = () => {
     setShowResetDialog(false);
-    if (typeof window !== 'undefined') localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+     if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
+        // Keep achievedStudyTimeTodayMs as is, since it's for "today" which is now current.
+    }
   };
 
 
   // --- Gamification Logic ---
     const handleStopwatchStop = useCallback((sessionDurationMs: number) => {
-        if (!isMounted || sessionDurationMs <= 0) return; // Only process if mounted and time > 0
+        if (!isMounted || sessionDurationMs <= 0) return;
 
-        // 1. Update Total Study Time
+        // 1. Update Total Study Time (Cumulative)
         const newTotalTimeMs = totalStudyTimeMs + sessionDurationMs;
         setTotalStudyTimeMs(newTotalTimeMs);
 
-        // 2. Check for New Session Title & Badge
+        // 2. Update Achieved Study Time for Today
+        setAchievedStudyTimeTodayMs(prev => prev + sessionDurationMs);
+
+
+        // 3. Check for New Session Title & Badge
         const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
-        setCurrentSessionTitle(sessionTitle); // Update current session title display
+        setCurrentSessionTitle(sessionTitle);
         if (sessionTitle) {
             const badgeId = `session-${sessionTitle.title}-${Date.now()}`;
-            // Avoid adding duplicate session badges rapidly if stopwatch reset/pause is spammed
             if (!earnedBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000))) {
                 const newBadge: EarnedBadge = {
                     id: badgeId,
@@ -309,7 +412,7 @@ export default function Home() {
                     timestamp: Date.now(),
                     sessionDurationMs: sessionDurationMs,
                 };
-                setEarnedBadges(prev => [newBadge, ...prev]); // Add to beginning
+                setEarnedBadges(prev => [newBadge, ...prev]);
                 toast({
                     title: `🏆 Session Title Unlocked!`,
                     description: `${sessionTitle.icon} ${sessionTitle.title} (${formatMilliseconds(sessionDurationMs, true)})`,
@@ -318,13 +421,12 @@ export default function Home() {
             }
         }
 
-        // 3. Check for New Total Time Title & Badge
+        // 4. Check for New Total Time Title & Badge
         const previousTotalTitle = currentTotalTitle;
         const newTotalTitle = getHighestTitle(newTotalTimeMs, TOTAL_TIME_TITLES);
-        setCurrentTotalTitle(newTotalTitle); // Update current total title display
+        setCurrentTotalTitle(newTotalTitle);
         if (newTotalTitle && newTotalTitle.title !== previousTotalTitle?.title) {
              const badgeId = `total-${newTotalTitle.title}-${Date.now()}`;
-             // Check if this specific total time badge already exists
              if (!earnedBadges.some(b => b.title === newTotalTitle.title && b.type === 'total')) {
                  const newBadge: EarnedBadge = {
                     id: badgeId,
@@ -334,7 +436,7 @@ export default function Home() {
                     timestamp: Date.now(),
                     totalDurationMs: newTotalTimeMs,
                  };
-                 setEarnedBadges(prev => [newBadge, ...prev]); // Add to beginning
+                 setEarnedBadges(prev => [newBadge, ...prev]);
                  toast({
                     title: `🌟 Rank Up!`,
                     description: `You've achieved the rank of ${newTotalTitle.icon} ${newTotalTitle.title}! (Total: ${formatMilliseconds(newTotalTimeMs, true)})`,
@@ -344,7 +446,7 @@ export default function Home() {
         }
 
      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast]);
+    }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast, achievedStudyTimeTodayMs]);
 
 
   // --- UI Rendering Helpers ---
@@ -358,6 +460,8 @@ export default function Home() {
     return 'bg-success';
   };
 
+  const studyTimeProgress = dailyGoalStudyTime > 0 ? Math.min(100, Math.round((achievedStudyTimeTodayMs / (dailyGoalStudyTime * 60 * 1000)) * 100)) : 0;
+
 
   // --- Component Return ---
   return (
@@ -368,7 +472,7 @@ export default function Home() {
           <Star className="h-6 w-6 text-accent animate-pulse" /> Goalscape Quest
         </h1>
         <div className="flex items-center gap-2">
-            <TitleInfoPopover /> {/* Add the Title Info Popover */}
+            <TitleInfoPopover />
             <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors">
                {renderThemeToggle()}
             </Button>
@@ -389,7 +493,6 @@ export default function Home() {
 
       {/* --- Time Management & Gamification --- */}
        <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-          {/* Timer Section */}
           <Card className="shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
@@ -397,11 +500,10 @@ export default function Home() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Timer /> {/* Timer doesn't need onStop for this gamification */}
+              <Timer />
             </CardContent>
           </Card>
 
-           {/* Stopwatch Section - Pass onStop handler */}
           <Card className="shadow-lg border-l-4 border-secondary transition-shadow duration-300 bg-card transform hover:scale-[1.01]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
@@ -409,7 +511,7 @@ export default function Home() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <Stopwatch onStop={handleStopwatchStop} /> {/* Pass the callback here */}
+                <Stopwatch onStop={handleStopwatchStop} />
               </CardContent>
             </Card>
         </div>
@@ -433,10 +535,56 @@ export default function Home() {
            </div>
        </div>
 
+        {/* Study Time Target Card */}
+        <Card className="shadow-lg border-l-4 border-purple-500 transition-shadow duration-300 bg-card transform hover:scale-[1.01] mt-6 md:mt-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+              <Target className="h-6 w-6 text-purple-500" /> Daily Study Goal
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
+              <Label htmlFor="goal-study-time-input" className="whitespace-nowrap text-sm font-medium">Set Goal (minutes):</Label>
+              <Input
+                id="goal-study-time-input"
+                type="number"
+                value={dailyGoalStudyTime}
+                onChange={(e) => setDailyGoalStudyTime(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                className="w-full sm:w-24 h-9 bg-input/50 rounded-md"
+                min="0"
+                aria-label="Set daily study goal in minutes"
+              />
+            </div>
+            <Progress value={studyTimeProgress} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(studyTimeProgress))} />
+            <p className="text-xs sm:text-sm text-muted-foreground text-center">
+              Achieved Today: {formatMilliseconds(achievedStudyTimeTodayMs, true)} / {formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Development Progress Card */}
+        <Card className="shadow-lg border-l-4 border-teal-500 transition-shadow duration-300 bg-card transform hover:scale-[1.01] mt-6 md:mt-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
+              <Layers className="h-6 w-6 text-teal-500" /> Development Progress
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Progress value={developmentProgressValue} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(developmentProgressValue))} />
+            <p className="text-xs sm:text-sm text-muted-foreground text-center">
+              Current project phase: {developmentProgressValue}%
+            </p>
+             {/* Example control - you can remove or adapt this */}
+            <div className="flex justify-center gap-2 mt-2">
+                <Button size="sm" variant="outline" onClick={() => setDevelopmentProgressValue(prev => Math.max(0, prev - 10))}>-10%</Button>
+                <Button size="sm" variant="outline" onClick={() => setDevelopmentProgressValue(prev => Math.min(100, prev + 10))}>+10%</Button>
+            </div>
+          </CardContent>
+        </Card>
+
 
       {/* Goal Lists */}
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-        {/* Today's Goals */}
         <Card className="shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:-translate-y-1">
           <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold"><Circle className="h-5 w-5 text-primary animate-pulse" /> Active Quests (Today)</CardTitle></CardHeader>
           <CardContent>
@@ -445,7 +593,6 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        {/* Completed Goals */}
         <Card className="shadow-lg border-l-4 border-success transition-shadow duration-300 bg-card transform hover:-translate-y-1">
           <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold"><CheckCircle className="h-5 w-5 text-success" /> Completed Quests</CardTitle></CardHeader>
           <CardContent>
@@ -455,10 +602,8 @@ export default function Home() {
         </Card>
       </div>
 
-       {/* Daily Reset Dialog */}
        <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
 
-      {/* Animation Styles */}
        <style jsx>{`
          @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
          .animate-spin-slow { animation: spin-slow 5s linear infinite; }
