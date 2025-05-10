@@ -403,9 +403,13 @@ export default function Home() {
   // --- Daily Study Goal Reset Function ---
   const handleResetDailyStudyGoal = useCallback(() => {
     setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
+    setAchievedStudyTimeTodayMs(0); // Reset achieved time for the day
+     if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); // Persist the reset
+    }
     toast({
-        title: "Daily Study Goal Target Reset",
-        description: `Goal target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes.`,
+        title: "Daily Study Goal Reset",
+        description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes. Today's progress towards this goal has also been reset.`,
         variant: "default",
     });
   }, [toast]);
