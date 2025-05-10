@@ -51,7 +51,11 @@ const interpolateColor = (progressRatio: number): string => {
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
 
-export function Timer() {
+interface TimerProps {
+  onTimerComplete?: (elapsedTimeMs: number) => void;
+}
+
+export function Timer({ onTimerComplete }: TimerProps) {
   const [initialMinutes, setInitialMinutes] = useState<number>(25);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
@@ -141,6 +145,10 @@ export function Timer() {
        if (timerRef.current) clearInterval(timerRef.current);
        setIsActive(false);
 
+       // Call onTimerComplete with the duration of the completed session
+       onTimerComplete?.(initialMinutes * 60 * 1000);
+
+
        setSessionCount((prevCount) => {
            const newCount = prevCount + 1;
            if (typeof window !== 'undefined') {
@@ -170,7 +178,7 @@ export function Timer() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isActive, secondsRemaining, toast, resetTimer, isMounted]);
+  }, [isActive, secondsRemaining, toast, resetTimer, isMounted, onTimerComplete, initialMinutes]);
 
   // Update progress bar value
   useEffect(() => {
@@ -395,4 +403,6 @@ export function Timer() {
     </div>
   );
 }
+    
+
     

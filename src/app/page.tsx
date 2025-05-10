@@ -11,9 +11,9 @@ import { Stopwatch } from '@/components/stopwatch';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input'; // Added Input import
-import { Label } from '@/components/ui/label'; // Added Label import
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, Layers } from 'lucide-react'; // Added Target, Layers
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target } from 'lucide-react'; // Removed Layers
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -34,7 +34,6 @@ const LOCAL_STORAGE_TOTAL_STUDY_TIME = 'totalStudyTimeMs';
 const LOCAL_STORAGE_EARNED_BADGES = 'earnedBadges';
 const LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME = 'dailyGoalStudyTime';
 const LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY = 'achievedStudyTimeTodayMs';
-const LOCAL_STORAGE_DEVELOPMENT_PROGRESS = 'developmentProgressValue';
 
 
 export default function Home() {
@@ -54,10 +53,9 @@ export default function Home() {
   const [currentSessionTitle, setCurrentSessionTitle] = useState<TitleDefinition | null>(null);
   const [currentTotalTitle, setCurrentTotalTitle] = useState<TitleDefinition | null>(null);
 
-  // New state for goal study time and development progress
+  // State for goal study time
   const [dailyGoalStudyTime, setDailyGoalStudyTime] = useState<number>(60); // Default 60 minutes
   const [achievedStudyTimeTodayMs, setAchievedStudyTimeTodayMs] = useState<number>(0); // Default 0 ms
-  const [developmentProgressValue, setDevelopmentProgressValue] = useState<number>(25); // Default 25%
 
   useEffect(() => {
     setIsMounted(true);
@@ -118,7 +116,7 @@ export default function Home() {
     setTotalStudyTimeMs(loadedTotalTime || 0);
     setEarnedBadges(loadedBadges);
 
-    // Load new state values
+    // Load daily goal study time
     const storedDailyGoalStudyTime = localStorage.getItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME);
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10));
 
@@ -130,11 +128,6 @@ export default function Home() {
             setAchievedStudyTimeTodayMs(parsedAchievedTime);
         }
     }
-
-
-    const storedDevProgress = localStorage.getItem(LOCAL_STORAGE_DEVELOPMENT_PROGRESS);
-    if (storedDevProgress) setDevelopmentProgressValue(parseInt(storedDevProgress, 10));
-
 
     // Calculate initial titles based on loaded data
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
@@ -175,7 +168,7 @@ export default function Home() {
       } catch (error) { console.error("Error saving badges:", error); }
   }, [earnedBadges, isMounted]);
 
-  // Save new state values
+  // Save daily goal study time and achieved time
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
     localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString());
@@ -185,11 +178,6 @@ export default function Home() {
     if (!isMounted || typeof window === 'undefined') return;
     localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, achievedStudyTimeTodayMs.toString());
   }, [achievedStudyTimeTodayMs, isMounted]);
-
-  useEffect(() => {
-    if (!isMounted || typeof window === 'undefined') return;
-    localStorage.setItem(LOCAL_STORAGE_DEVELOPMENT_PROGRESS, developmentProgressValue.toString());
-  }, [developmentProgressValue, isMounted]);
 
 
   // --- Fetch Motivational Quote ---
@@ -217,42 +205,8 @@ export default function Home() {
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
     let totalItems = 0;
     let completedItems = 0;
-    const countItems = (goalList: Goal[]) => {
-      goalList.forEach(goal => {
-        if (goal.subtasks && goal.subtasks.length > 0) {
-          totalItems += goal.subtasks.length;
-          completedItems += goal.subtasks.filter(st => st.completed).length;
-        } else {
-          totalItems += 1;
-          // Check if the goal is in currentGoals AND marked completed, or if it's in completedGoals
-          if ((currentGoals.some(cg => cg.id === goal.id && cg.completed) && !goal.subtasks?.length) || currentCompletedGoals.some(cg => cg.id === goal.id) ) {
-            completedItems += 1;
-          }
-        }
-      });
-    };
-    countItems(currentGoals); // Count items in the 'today' list (some might be completed main goals without subtasks)
-    
-    // Add items from the 'completed' list to totals, ensuring they are counted correctly
-    currentCompletedGoals.forEach(goal => {
-       if (goal.subtasks && goal.subtasks.length > 0) {
-           // If it has subtasks, it means it was moved here because all subtasks were done.
-           // These were already counted by countItems if it was in `goals` before moving.
-           // To avoid double counting, we only add to totalItems if it wasn't in `goals` originally
-           // For simplicity and correctness, let's adjust the logic:
-           // The `totalItems` should be the sum of all actionable items (goals or subtasks).
-           // `completedItems` is the sum of those that are done.
-           // This logic gets complex with moves between lists.
-           // A simpler way: recalculate total and completed from scratch.
-       } else {
-           // This goal was completed directly.
-           // If it wasn't already counted (e.g. if it was directly added to completed or somehow missed)
-       }
-    });
 
     // Recalculate total and completed from scratch for clarity
-    totalItems = 0;
-    completedItems = 0;
     [...currentGoals, ...currentCompletedGoals].forEach(goal => {
         if (goal.subtasks && goal.subtasks.length > 0) {
             totalItems += goal.subtasks.length;
@@ -264,7 +218,6 @@ export default function Home() {
             }
         }
     });
-
 
     const newProgress = totalItems === 0 ? 0 : Math.min(100, Math.max(0, Math.round((completedItems / totalItems) * 100)));
     setProgress(newProgress);
@@ -333,20 +286,18 @@ export default function Home() {
     if (!parentGoal || !parentListType) return;
     const updatedSubtasks = parentGoal.subtasks?.filter(st => st.id !== subtaskId) || [];
     const hasRemainingSubtasks = updatedSubtasks.length > 0;
-    // A goal is completed if it has no subtasks and is marked completed OR if it has subtasks and ALL are completed.
     const allRemainingSubtasksCompleted = hasRemainingSubtasks ? updatedSubtasks.every(st => st.completed) : false;
     const newParentCompletedStatus = hasRemainingSubtasks ? allRemainingSubtasksCompleted : (updatedSubtasks.length === 0 ? parentGoal.completed : false) ;
 
     const updatedGoal: Goal = { ...parentGoal, subtasks: updatedSubtasks, completed: newParentCompletedStatus };
 
-    // Logic to move parent goal if its completion status changes due to subtask deletion
-    if (newParentCompletedStatus && parentListType === 'today' && hasRemainingSubtasks) { // All subtasks now complete
+    if (newParentCompletedStatus && parentListType === 'today' && hasRemainingSubtasks) {
         setGoals(prev => prev.filter(g => g.id !== goalId));
         setCompletedGoals(prev => [updatedGoal, ...prev]);
-    } else if (!newParentCompletedStatus && parentListType === 'completed') { // Was complete, now not (e.g. last subtask deleted or one became incomplete)
+    } else if (!newParentCompletedStatus && parentListType === 'completed') {
         setCompletedGoals(prev => prev.filter(g => g.id !== goalId));
         setGoals(prev => [updatedGoal, ...prev]);
-    } else { // Stays in the same list
+    } else {
         if (parentListType === 'today') setGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
         else setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
     }
@@ -381,77 +332,74 @@ export default function Home() {
     setShowResetDialog(false);
      if (typeof window !== 'undefined') {
         localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString());
-        // Keep achievedStudyTimeTodayMs as is, since it's for "today" which is now current.
     }
   };
 
 
-  // --- Gamification Logic ---
-    const handleStopwatchStop = useCallback((sessionDurationMs: number) => {
-        if (!isMounted || sessionDurationMs <= 0) return;
+  // --- Gamification & Study Time Logic ---
+  const handleTimeLog = useCallback((sessionDurationMs: number) => {
+    if (!isMounted || sessionDurationMs <= 0) return;
 
-        // 1. Update Total Study Time (Cumulative)
-        const newTotalTimeMs = totalStudyTimeMs + sessionDurationMs;
-        setTotalStudyTimeMs(newTotalTimeMs);
+    // 1. Update Total Study Time (Cumulative)
+    const newTotalTimeMs = totalStudyTimeMs + sessionDurationMs;
+    setTotalStudyTimeMs(newTotalTimeMs);
 
-        // 2. Update Achieved Study Time for Today
-        setAchievedStudyTimeTodayMs(prev => prev + sessionDurationMs);
+    // 2. Update Achieved Study Time for Today
+    setAchievedStudyTimeTodayMs(prev => prev + sessionDurationMs);
 
-
-        // 3. Check for New Session Title & Badge
-        const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
-        setCurrentSessionTitle(sessionTitle);
-        if (sessionTitle) {
-            const badgeId = `session-${sessionTitle.title}-${Date.now()}`;
-            if (!earnedBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000))) {
-                const newBadge: EarnedBadge = {
-                    id: badgeId,
-                    title: sessionTitle.title,
-                    icon: sessionTitle.icon,
-                    type: 'session',
-                    timestamp: Date.now(),
-                    sessionDurationMs: sessionDurationMs,
-                };
-                setEarnedBadges(prev => [newBadge, ...prev]);
-                toast({
-                    title: `🏆 Session Title Unlocked!`,
-                    description: `${sessionTitle.icon} ${sessionTitle.title} (${formatMilliseconds(sessionDurationMs, true)})`,
-                    variant: "default"
-                });
-            }
+    // 3. Check for New Session Title & Badge
+    const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
+    setCurrentSessionTitle(sessionTitle);
+    if (sessionTitle) {
+        const badgeId = `session-${sessionTitle.title}-${Date.now()}`;
+        if (!earnedBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000))) { // Avoid rapid duplicate toasts
+            const newBadge: EarnedBadge = {
+                id: badgeId,
+                title: sessionTitle.title,
+                icon: sessionTitle.icon,
+                type: 'session',
+                timestamp: Date.now(),
+                sessionDurationMs: sessionDurationMs,
+            };
+            setEarnedBadges(prev => [newBadge, ...prev]);
+            toast({
+                title: `🏆 Session Title Unlocked!`,
+                description: `${sessionTitle.icon} ${sessionTitle.title} (${formatMilliseconds(sessionDurationMs, true)})`,
+                variant: "default"
+            });
         }
+    }
 
-        // 4. Check for New Total Time Title & Badge
-        const previousTotalTitle = currentTotalTitle;
-        const newTotalTitle = getHighestTitle(newTotalTimeMs, TOTAL_TIME_TITLES);
-        setCurrentTotalTitle(newTotalTitle);
-        if (newTotalTitle && newTotalTitle.title !== previousTotalTitle?.title) {
-             const badgeId = `total-${newTotalTitle.title}-${Date.now()}`;
-             if (!earnedBadges.some(b => b.title === newTotalTitle.title && b.type === 'total')) {
-                 const newBadge: EarnedBadge = {
-                    id: badgeId,
-                    title: newTotalTitle.title,
-                    icon: newTotalTitle.icon,
-                    type: 'total',
-                    timestamp: Date.now(),
-                    totalDurationMs: newTotalTimeMs,
-                 };
-                 setEarnedBadges(prev => [newBadge, ...prev]);
-                 toast({
-                    title: `🌟 Rank Up!`,
-                    description: `You've achieved the rank of ${newTotalTitle.icon} ${newTotalTitle.title}! (Total: ${formatMilliseconds(newTotalTimeMs, true)})`,
-                    variant: "default"
-                 });
-             }
-        }
-
-     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast, achievedStudyTimeTodayMs]);
+    // 4. Check for New Total Time Title & Badge
+    const previousTotalTitle = currentTotalTitle;
+    const newTotalTitle = getHighestTitle(newTotalTimeMs, TOTAL_TIME_TITLES);
+    setCurrentTotalTitle(newTotalTitle);
+    if (newTotalTitle && newTotalTitle.title !== previousTotalTitle?.title) {
+         const badgeId = `total-${newTotalTitle.title}-${Date.now()}`;
+         if (!earnedBadges.some(b => b.title === newTotalTitle.title && b.type === 'total')) {
+             const newBadge: EarnedBadge = {
+                id: badgeId,
+                title: newTotalTitle.title,
+                icon: newTotalTitle.icon,
+                type: 'total',
+                timestamp: Date.now(),
+                totalDurationMs: newTotalTimeMs,
+             };
+             setEarnedBadges(prev => [newBadge, ...prev]);
+             toast({
+                title: `🌟 Rank Up!`,
+                description: `You've achieved the rank of ${newTotalTitle.icon} ${newTotalTitle.title}! (Total: ${formatMilliseconds(newTotalTimeMs, true)})`,
+                variant: "default"
+             });
+         }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast, achievedStudyTimeTodayMs]);
 
 
   // --- UI Rendering Helpers ---
    const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />;
+    if (!isMounted) return <div className="h-5 w-5" />; // Placeholder for SSR
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
@@ -500,7 +448,7 @@ export default function Home() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Timer />
+              <Timer onTimerComplete={handleTimeLog} />
             </CardContent>
           </Card>
 
@@ -511,7 +459,7 @@ export default function Home() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <Stopwatch onStop={handleStopwatchStop} />
+                <Stopwatch onStop={handleTimeLog} />
               </CardContent>
             </Card>
         </div>
@@ -562,27 +510,6 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        {/* Development Progress Card */}
-        <Card className="shadow-lg border-l-4 border-teal-500 transition-shadow duration-300 bg-card transform hover:scale-[1.01] mt-6 md:mt-8">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold">
-              <Layers className="h-6 w-6 text-teal-500" /> Development Progress
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Progress value={developmentProgressValue} className="w-full h-3 bg-muted rounded-full overflow-hidden border border-border" indicatorClassName={cn("transition-all duration-500 ease-out", getProgressBarColor(developmentProgressValue))} />
-            <p className="text-xs sm:text-sm text-muted-foreground text-center">
-              Current project phase: {developmentProgressValue}%
-            </p>
-             {/* Example control - you can remove or adapt this */}
-            <div className="flex justify-center gap-2 mt-2">
-                <Button size="sm" variant="outline" onClick={() => setDevelopmentProgressValue(prev => Math.max(0, prev - 10))}>-10%</Button>
-                <Button size="sm" variant="outline" onClick={() => setDevelopmentProgressValue(prev => Math.min(100, prev + 10))}>+10%</Button>
-            </div>
-          </CardContent>
-        </Card>
-
-
       {/* Goal Lists */}
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
         <Card className="shadow-lg border-l-4 border-primary transition-shadow duration-300 bg-card transform hover:-translate-y-1">
@@ -613,3 +540,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
