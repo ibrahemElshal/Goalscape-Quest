@@ -5,9 +5,10 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass, BadgePercent } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, RadioTower } from 'lucide-react'; // Added new icons
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch'; // Added Switch import
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -48,6 +49,36 @@ const interpolateColor = (progressRatio: number): string => {
 
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
+const LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY = 'timerInstantFocusMode'; // New key for instant focus mode
+
+const GUILT_QUESTIONS = [
+  {
+    id: 'q1',
+    text: "Will breaking focus now bring me closer to the future I keep dreaming about—or further away?",
+    icon: <Brain className="h-7 w-7 text-warning" />
+  },
+  {
+    id: 'q2',
+    text: "Would my future self thank me—or be disappointed—for quitting at this moment?",
+    icon: <Users className="h-7 w-7 text-warning" />
+  },
+  {
+    id: 'q3',
+    text: "Is this break truly necessary, or am I just running from discomfort and discipline?",
+    icon: <Zap className="h-7 w-7 text-warning" />
+  },
+  {
+    id: 'q4',
+    text: "How many times have I promised myself I’d change—only to do this again?",
+    icon: <Repeat className="h-7 w-7 text-warning" />
+  },
+  {
+    id: 'q5',
+    text: "If someone I admire saw me giving up now, how would I explain it to them?",
+    icon: <Eye className="h-7 w-7 text-warning" />
+  },
+];
+
 
 interface TimerProps {
   onTimerComplete?: (elapsedTimeMs: number) => void;
@@ -66,6 +97,12 @@ export function Timer({ onTimerComplete }: TimerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
+
+  // Instant Focus Mode State
+  const [instantFocusModeEnabled, setInstantFocusModeEnabled] = useState<boolean>(false);
+  const [showGuiltDialog, setShowGuiltDialog] = useState<boolean>(false);
+  const [currentGuiltQuestionIndex, setCurrentGuiltQuestionIndex] = useState<number>(0);
+
 
   const totalSeconds = initialMinutes * 60;
 
@@ -94,6 +131,10 @@ export function Timer({ onTimerComplete }: TimerProps) {
                 localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
             }
         }
+        const storedInstantFocusMode = localStorage.getItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY);
+        if (storedInstantFocusMode) {
+            setInstantFocusModeEnabled(storedInstantFocusMode === 'true');
+        }
     }
 
     // Initialize Audio only on the client after mount
@@ -120,6 +161,13 @@ export function Timer({ onTimerComplete }: TimerProps) {
         }
     }
   }, [pauseHistory, isMounted]);
+
+  // Save instant focus mode to localStorage
+  useEffect(() => {
+    if (isMounted && typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY, String(instantFocusModeEnabled));
+    }
+  }, [instantFocusModeEnabled, isMounted]);
 
 
    // Reset timer function
@@ -184,9 +232,6 @@ export function Timer({ onTimerComplete }: TimerProps) {
   useEffect(() => {
     if (totalSeconds > 0) {
       const elapsedSeconds = totalSeconds - secondsRemaining;
-      // For right-to-left, progress means how much is "filled" from the right
-      // So, it's still (elapsed / total) * 100 for the value prop.
-      // The visual effect of right-to-left is handled by CSS transform.
       const currentProgress = Math.max(0, Math.min(100, (elapsedSeconds / totalSeconds) * 100));
       setProgress(currentProgress);
     } else {
@@ -205,9 +250,14 @@ export function Timer({ onTimerComplete }: TimerProps) {
        return;
     }
 
-    if (isActive) {
-        setShowPauseDialog(true); // Show pause confirmation
-    } else {
+    if (isActive) { // Trying to pause
+        if (instantFocusModeEnabled) {
+            setCurrentGuiltQuestionIndex(0);
+            setShowGuiltDialog(true);
+        } else {
+            setShowPauseDialog(true); // Show regular pause confirmation
+        }
+    } else { // Trying to start
         setIsActive(true);
         toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
     }
@@ -262,6 +312,30 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
   const progressBarColor = interpolateColor(progress / 100);
 
+  // Instant Focus Mode Dialog Handlers
+  const handleCancelGuiltPause = () => {
+    setShowGuiltDialog(false);
+    setCurrentGuiltQuestionIndex(0);
+    toast({ title: "🛡️ Focus Defended!", description: "Quest continued. Excellent choice!", variant: "default"});
+  };
+
+  const handleConfirmGuiltPause = () => {
+    if (currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1) {
+      setCurrentGuiltQuestionIndex(prev => prev + 1);
+    } else {
+      // Last question answered with "Yes, I still want to pause"
+      setShowGuiltDialog(false);
+      setCurrentGuiltQuestionIndex(0);
+      // Directly pause, or show pause reason dialog if that's preferred
+      // For now, let's use the existing confirmPause which asks for a reason.
+      // Or, simplify: just pause. Let's try showing the reason dialog for consistency.
+      setShowPauseDialog(true); // Then this will call confirmPause() after reason.
+      // Alternative: directly call a simplified pause:
+      // setIsActive(false);
+      // toast({ title: "⏸️ Focus Paused (Hard Earned!)", variant: "destructive" });
+    }
+  };
+
 
   return (
     <div className="flex flex-col items-center space-y-6 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
@@ -271,64 +345,13 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
       <div className="w-full max-w-md px-2">
           <Progress
-            value={progress} // This value is 0 at start, 100 at end for left-to-right fill
+            value={progress} 
             className="h-6 w-full bg-muted/80 rounded-full overflow-hidden border-2 border-primary/30 shadow-lg"
-            // For right-to-left, the visual indicator should appear to "empty" from the left.
-            // Or, alternatively, fill from the right.
-            // The `transform: translateX(-${100 - (value || 0)}%)` made it left-to-right.
-            // To make it fill from right to left visually, while `value` goes 0 to 100 (meaning 0% to 100% complete):
-            // The indicator's width should be `value%`. It should be positioned at `(100-value)%` from the left.
-            // Or, more simply, keep translateX approach but ensure `value` represents "remaining" if that's easier.
-            // With current `value` as "elapsed", `translateX(-${100 - (value || 0)}%)` is correct for left-to-right.
-            // For game-like feel, maybe the bar "depletes". If so, value should be % remaining.
-            // Let's stick to "progress" = "completion %". So, left-to-right fill is standard.
-            // The user asked for "right to left". This can mean the bar itself is on the right and fills left, or it's on the left and empties right-wards.
-            // Given "progress bar that gradually changes color from red to green as time progresses", LTR fill seems more intuitive for green=end.
-            // If they meant the bar fills from right edge towards left edge:
-            // indicator `style={{ transform: translateX(${100 - (value || 0)}%) }}` and `right-0`
-            // Let's assume standard LTR fill as per previous implementation and user acceptance.
-            // The request "make the progress bar moves from right to left not the left to right" from history was implemented with
-            // `style={{ transform: translateX(${100 - (value || 0)}%) }}`. This means the filled part starts at 100% width and shrinks.
-            // This is effectively a depletion bar.
-            // So progress should be `100 - (elapsed / total * 100)` if `value` represents the filled part.
-            // OR, if `value` is completion % (0 to 100), then translateX(${100-value}%)
-            // The existing progress prop for ShadCN is for LTR fill (value = % filled).
-            // The custom transform `translateX(-${100 - (value || 0)}%)` makes it LTR.
-            // The request was "make the progress bar moves from right to left". This means the colored part shrinks from the right.
-            // So if `value` is percent complete (0 -> 100), the visual fill should be from right:
-            // Indicator `style={{ left: `${100 - (value || 0)}%`, right: '0px' }}`.
-            // Or using transform on an indicator that is `width: value%`: `style={{ transform: translateX(${100-value}%) }}`
-            // The previous implementation was: `style={{ transform: translateX(${100 - progressValueForRTL}%) }}` where progressValueForRTL was (secondsRemaining / totalSeconds) * 100.
-            // Let's ensure the Progress component's `value` prop itself means "percentage filled LTR".
-            // The visual of RTL fill will be by styling the indicator:
-            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" // base indicator class
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" 
             indicatorStyle={{ 
                 backgroundColor: progressBarColor, 
                 boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset`,
-                // To make it fill from Right to Left:
-                // The indicator has `flex-1` and `w-full`.
-                // Its transform is `translateX(-${100 - (value || 0)}%)`. This is LTR.
-                // To make it RTL fill (colored part on the right, growing to left):
-                // Container: `direction: rtl` on ProgressPrimitive.Root?
-                // Or, indicator style: `left: auto; right: 0; width: ${value}%` (approx)
-                // The simplest might be to let `value` be "percentage remaining" if bar depletes LTR.
-                // Or if `value` is "percentage complete", for RTL fill:
-                // The indicator is effectively `width: value%`. To make it appear from the right, its left offset would be `100-value%`.
-                // So `transform: translateX(${100 - (value || 0)}%)` would position the start of a `value%` wide bar.
-                // This seems what was intended for "moves from right to left".
-                // No, `translateX(-${100 - value}%)` means it's moving its left edge. This is LTR.
-                // For RTL fill, the "filled" part is on the right.
-                // If indicator is full width, and we want to show 'value'% from the right:
-                // Clip path, or a mask.
-                // ShadCN Progress primitive is LTR by default. `transform: translateX(-${100 - (value || 0)}%)`
-                // The request was "make the progress bar moves from right to left", this means the empty part is on the left and grows,
-                // while the filled part is on the right and shrinks. This is a depletion bar.
-                // So, `value` should be `(secondsRemaining / totalSeconds) * 100`.
-                // Let's adjust `progress` state to represent remaining percentage for depletion bar effect.
-                // `const currentProgress = Math.max(0, Math.min(100, (secondsRemaining / totalSeconds) * 100));`
-                // Then `interpolateColor` should be `interpolateColor((totalSeconds - secondsRemaining) / totalSeconds)`
-                // And progress value is `currentProgress`.
-                transform: `translateX(-${100 - (progress || 0)}%)` // This makes it standard LTR fill.
+                transform: `translateX(-${100 - (progress || 0)}%)`
             }}
            />
        </div>
@@ -341,7 +364,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
             className={cn(
                 "rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 text-primary-foreground",
                 !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]",
-                isActive && "bg-destructive hover:bg-destructive/90" // Ensure destructive variant styles apply fully
+                isActive && "bg-destructive hover:bg-destructive/90" 
             )}
             disabled={initialMinutes <= 0}>
            {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
@@ -358,7 +381,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
                <span className="sr-only">Timer Settings</span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-72 p-5 bg-popover rounded-xl shadow-2xl border border-border/70">
+          <PopoverContent className="w-80 p-5 bg-popover rounded-xl shadow-2xl border border-border/70">
             <div className="grid gap-5">
               <div className="space-y-2">
                 <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={18} className="text-primary"/> Timer Settings</h4>
@@ -377,6 +400,26 @@ export function Timer({ onTimerComplete }: TimerProps) {
                   className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70"
                   disabled={isActive}
                 />
+              </div>
+
+              <Separator className="bg-border/40 my-1"/>
+
+              {/* Instant Focus Mode Switch */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                    <Label htmlFor="instant-focus-mode" className="flex items-center gap-1.5 text-sm font-medium text-popover-foreground">
+                        <RadioTower size={16} className="text-warning" /> Instant Focus Mode
+                    </Label>
+                    <Switch
+                        id="instant-focus-mode"
+                        checked={instantFocusModeEnabled}
+                        onCheckedChange={setInstantFocusModeEnabled}
+                        aria-label="Toggle Instant Focus Mode"
+                    />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                    When active, pausing requires answering challenge questions to maintain focus.
+                </p>
               </div>
 
               <Separator className="bg-border/40 my-1"/>
@@ -413,6 +456,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
         </Popover>
       </div>
 
+       {/* Regular Pause Dialog */}
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
         <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
           <AlertDialogHeader>
@@ -442,6 +486,34 @@ export function Timer({ onTimerComplete }: TimerProps) {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Guilt Questions Dialog for Instant Focus Mode */}
+      {instantFocusModeEnabled && GUILT_QUESTIONS[currentGuiltQuestionIndex] && (
+        <AlertDialog open={showGuiltDialog} onOpenChange={setShowGuiltDialog}>
+            <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2.5 text-warning font-bold text-xl">
+                        <ShieldAlert className="h-7 w-7 animate-pulse-glow"/> Focus Challenge!
+                    </AlertDialogTitle>
+                    <div className="flex items-start gap-3 pt-3 text-center">
+                        <div className="flex-shrink-0 pt-0.5">{GUILT_QUESTIONS[currentGuiltQuestionIndex].icon}</div>
+                        <AlertDialogDescription className="text-muted-foreground text-base text-left">
+                            {GUILT_QUESTIONS[currentGuiltQuestionIndex].text}
+                        </AlertDialogDescription>
+                    </div>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-3 pt-4">
+                    <Button variant="outline" onClick={handleCancelGuiltPause} className="rounded-full px-6 py-2.5 shadow-md hover:bg-muted/20 transition-colors flex-1 sm:flex-initial">
+                       No, I'll Continue Working
+                    </Button>
+                    <Button variant="destructive" onClick={handleConfirmGuiltPause} className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial">
+                        {currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1 ? "Acknowledge & Next Question" : "Yes, I Still Want to Pause"}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+      )}
+
+
        <style jsx>{`
         .text-shadow-glow {
             text-shadow: 0 0 10px hsl(var(--primary) / 0.6), 0 0 20px hsl(var(--primary) / 0.4);
@@ -451,10 +523,17 @@ export function Timer({ onTimerComplete }: TimerProps) {
         }
         .animate-pulse-glow { animation: pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
          @keyframes pulse-glow { 
-             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--accent)/0.6)); } 
-             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--accent)/0.8)); } 
+             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.6)); } 
+             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.8)); } 
+         }
+         .dark .animate-pulse-glow {
+            @keyframes pulse-glow { 
+             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.8)); } 
+             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.9)); } 
+           }
          }
        `}</style>
     </div>
   );
 }
+
