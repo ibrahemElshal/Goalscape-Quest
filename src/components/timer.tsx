@@ -326,13 +326,8 @@ export function Timer({ onTimerComplete }: TimerProps) {
       // Last question answered with "Yes, I still want to pause"
       setShowGuiltDialog(false);
       setCurrentGuiltQuestionIndex(0);
-      // Directly pause, or show pause reason dialog if that's preferred
-      // For now, let's use the existing confirmPause which asks for a reason.
-      // Or, simplify: just pause. Let's try showing the reason dialog for consistency.
-      setShowPauseDialog(true); // Then this will call confirmPause() after reason.
-      // Alternative: directly call a simplified pause:
-      // setIsActive(false);
-      // toast({ title: "⏸️ Focus Paused (Hard Earned!)", variant: "destructive" });
+      // Proceed to regular pause dialog to give a reason
+      setShowPauseDialog(true);
     }
   };
 
@@ -505,7 +500,11 @@ export function Timer({ onTimerComplete }: TimerProps) {
                     <Button variant="outline" onClick={handleCancelGuiltPause} className="rounded-full px-6 py-2.5 shadow-md hover:bg-muted/20 transition-colors flex-1 sm:flex-initial">
                        No, I'll Continue Working
                     </Button>
-                    <Button variant="destructive" onClick={handleConfirmGuiltPause} className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial">
+                    <Button 
+                        variant="destructive" 
+                        onClick={handleConfirmGuiltPause} 
+                        className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial"
+                    >
                         {currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1 ? "Acknowledge & Next Question" : "Yes, I Still Want to Pause"}
                     </Button>
                 </AlertDialogFooter>
@@ -536,4 +535,5 @@ export function Timer({ onTimerComplete }: TimerProps) {
     </div>
   );
 }
+
 
