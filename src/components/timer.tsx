@@ -402,14 +402,15 @@ export function Timer({ onTimerComplete }: TimerProps) {
               {/* Instant Focus Mode Switch */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                    <Label htmlFor="instant-focus-mode" className="flex items-center gap-1.5 text-sm font-medium text-popover-foreground">
-                        <RadioTower size={16} className="text-warning" /> Instant Focus Mode
+                    <Label htmlFor="instant-focus-mode" className={cn("flex items-center gap-1.5 text-sm font-medium", instantFocusModeEnabled ? "text-warning" : "text-popover-foreground")}>
+                        <RadioTower size={16} /> Instant Focus Mode
                     </Label>
                     <Switch
                         id="instant-focus-mode"
                         checked={instantFocusModeEnabled}
                         onCheckedChange={setInstantFocusModeEnabled}
                         aria-label="Toggle Instant Focus Mode"
+                        className={cn(instantFocusModeEnabled && "data-[state=checked]:bg-warning")}
                     />
                 </div>
                 <p className="text-xs text-muted-foreground">
