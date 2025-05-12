@@ -13,10 +13,10 @@ const LOCAL_STORAGE_WAKE_UP_TIMER_STATE = 'wakeUpTimerState';
 
 interface WakeUpTimerState {
   firstWakeUpTime: number | null;
-  lastTickTime: number | null; // Time of the last state change or tick
+  lastTickTime: number | null; // Time of the last state change or tick persist
   accumulatedStudiedMs: number;
   accumulatedWastedMs: number;
-  lastKnownStudyState: boolean; // Track the study state during the last tick interval
+  // lastKnownStudyState is removed as it's redundant with isStudyActive dependency
 }
 
 interface WakeUpTimerProps {
@@ -28,7 +28,6 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
   const [lastTickTime, setLastTickTime] = useState<number | null>(null);
   const [accumulatedStudiedMs, setAccumulatedStudiedMs] = useState<number>(0);
   const [accumulatedWastedMs, setAccumulatedWastedMs] = useState<number>(0);
-  const [lastKnownStudyState, setLastKnownStudyState] = useState<boolean>(false);
 
   // Separate state for display values to avoid direct mutation in interval causing double count
   const [displayStudiedMs, setDisplayStudiedMs] = useState<number>(0);
@@ -46,33 +45,33 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
       if (storedState) {
         try {
           const parsedState: WakeUpTimerState = JSON.parse(storedState);
-          setFirstWakeUpTime(parsedState.firstWakeUpTime);
-          setLastTickTime(parsedState.lastTickTime);
-          setAccumulatedStudiedMs(parsedState.accumulatedStudiedMs);
-          setAccumulatedWastedMs(parsedState.accumulatedWastedMs);
-          setLastKnownStudyState(parsedState.lastKnownStudyState);
-          // Set initial display values based on loaded accumulated times
-          setDisplayStudiedMs(parsedState.accumulatedStudiedMs);
-          setDisplayWastedMs(parsedState.accumulatedWastedMs);
+          const now = Date.now();
+          let loadedAccumulatedStudied = parsedState.accumulatedStudiedMs || 0;
+          let loadedAccumulatedWasted = parsedState.accumulatedWastedMs || 0;
+          let loadedLastTick = parsedState.lastTickTime;
 
           // If the timer was running when the page was closed, calculate catch-up time
           if (parsedState.firstWakeUpTime && parsedState.lastTickTime) {
-              const now = Date.now();
               const elapsedSinceLastTick = now - parsedState.lastTickTime;
               if (elapsedSinceLastTick > 0) {
                   // Use the *current* isStudyActive state to determine how to allocate catch-up time
                   if (isStudyActive) {
-                      setAccumulatedStudiedMs(prev => prev + elapsedSinceLastTick);
-                      setDisplayStudiedMs(prev => prev + elapsedSinceLastTick);
+                      loadedAccumulatedStudied += elapsedSinceLastTick;
                   } else {
-                      setAccumulatedWastedMs(prev => prev + elapsedSinceLastTick);
-                      setDisplayWastedMs(prev => prev + elapsedSinceLastTick);
+                      loadedAccumulatedWasted += elapsedSinceLastTick;
                   }
                   // Update lastTickTime to now after catch-up
-                  setLastTickTime(now);
+                  loadedLastTick = now;
               }
           }
 
+          setFirstWakeUpTime(parsedState.firstWakeUpTime);
+          setLastTickTime(loadedLastTick); // Use potentially updated tick time
+          setAccumulatedStudiedMs(loadedAccumulatedStudied);
+          setAccumulatedWastedMs(loadedAccumulatedWasted);
+          // Set initial display values based on loaded accumulated times
+          setDisplayStudiedMs(loadedAccumulatedStudied);
+          setDisplayWastedMs(loadedAccumulatedWasted);
 
         } catch (error) {
           console.error("Error parsing WakeUpTimer state from localStorage:", error);
@@ -92,63 +91,58 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
 
     const stateToStore: WakeUpTimerState = {
       firstWakeUpTime,
-      lastTickTime, // Save the last known tick time
+      lastTickTime, // Save the last known tick time for persistence
       accumulatedStudiedMs,
       accumulatedWastedMs,
-      lastKnownStudyState, // Save the state active during the last interval
     };
     localStorage.setItem(LOCAL_STORAGE_WAKE_UP_TIMER_STATE, JSON.stringify(stateToStore));
-  }, [isMounted, firstWakeUpTime, lastTickTime, accumulatedStudiedMs, accumulatedWastedMs, lastKnownStudyState]);
+  }, [isMounted, firstWakeUpTime, lastTickTime, accumulatedStudiedMs, accumulatedWastedMs]);
 
 
-  // Core time tracking logic
+  // Core time tracking logic - Refactored
   useEffect(() => {
     if (!isMounted || !firstWakeUpTime) {
-        if (intervalRef.current) clearInterval(intervalRef.current);
-        return; // Don't run the interval if not mounted or day not started
-    }
-
-    // Reset tick time if study state changes
-    if (lastKnownStudyState !== isStudyActive) {
-        setLastTickTime(Date.now());
-        setLastKnownStudyState(isStudyActive);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      return; // Don't run the interval if not mounted or day not started
     }
 
     // Clear any existing interval before starting a new one
     if (intervalRef.current) clearInterval(intervalRef.current);
 
+    // Use a local variable for the previous tick time within the interval closure
+    // Initialize with last known tick time from state, or current time if null
+    let previousTick = lastTickTime ?? Date.now();
+
     intervalRef.current = setInterval(() => {
-        const now = Date.now();
-        setLastTickTime(prevTickTime => {
-            // Ensure prevTickTime is not null and time has advanced
-            if (prevTickTime === null || now <= prevTickTime) {
-                return now; // Reset tick time if invalid or no time passed
-            }
+      const now = Date.now();
+      const elapsedMs = now - previousTick; // Calculate time since the *last* execution of this interval
 
-            const elapsedMs = now - prevTickTime; // Time since last accurate tick
+      if (elapsedMs <= 0) {
+        // Avoid negative or zero elapsed time, just update previousTick marker
+        previousTick = now;
+        return;
+      }
 
-            // Allocate elapsed time based on the CURRENT study state
-            if (isStudyActive) {
-                setAccumulatedStudiedMs(prev => prev + elapsedMs);
-            } else {
-                setAccumulatedWastedMs(prev => prev + elapsedMs);
-            }
+      // Allocate elapsed time based on the CURRENT study state (passed as prop)
+      if (isStudyActive) {
+        setAccumulatedStudiedMs(prev => prev + elapsedMs);
+      } else {
+        setAccumulatedWastedMs(prev => prev + elapsedMs);
+      }
 
-            // Update last known state AFTER processing the interval
-            setLastKnownStudyState(isStudyActive);
-
-            // Return 'now' as the time for the next interval calculation
-            return now;
-        });
+      // Update the previous tick time marker for the next interval calculation
+      previousTick = now;
+      // Also update the state for persistence/catch-up calculations on reload
+      setLastTickTime(now);
 
     }, 1000); // Run every second
 
-    // Cleanup function to clear interval when dependencies change or component unmounts
+    // Cleanup function to clear interval
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  // Dependencies: Run effect when mounted state, start time, or study activity changes
-  }, [isMounted, firstWakeUpTime, isStudyActive, lastKnownStudyState]); // Added lastKnownStudyState
+    // Dependencies: Re-run effect only if the tracking needs to start/stop or if the study state changes
+  }, [isMounted, firstWakeUpTime, isStudyActive]); // lastTickTime removed from deps
 
 
   // Effect to update display values when accumulated values change
@@ -167,9 +161,9 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     setAccumulatedWastedMs(0);
     setDisplayStudiedMs(0);
     setDisplayWastedMs(0);
-    setLastKnownStudyState(isStudyActive); // Set initial known state
+    // No need for lastKnownStudyState
     toast({ title: "🌅 Day Started!", description: "Activity tracking initiated.", variant: "default" });
-  }, [isMounted, firstWakeUpTime, toast, isStudyActive]);
+  }, [isMounted, firstWakeUpTime, toast]);
 
 
   const handleReset = useCallback(() => {
@@ -183,7 +177,7 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     setAccumulatedWastedMs(0);
     setDisplayStudiedMs(0);
     setDisplayWastedMs(0);
-    setLastKnownStudyState(false); // Reset known state
+    // No need for lastKnownStudyState
 
     // Clear from localStorage
     if (typeof window !== 'undefined') {
@@ -314,3 +308,4 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     </Card>
   );
 }
+
