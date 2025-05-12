@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sunrise, Bed, RotateCcw, Activity, PlayCircle } from 'lucide-react'; // Using Sunrise, Bed, Activity icons
+import { RotateCcw, Activity, PlayCircle } from 'lucide-react'; // Using Sunrise, Bed, Activity icons removed Sunrise, Bed
 import { formatMilliseconds } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -47,7 +47,8 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
         try {
           const parsedState: WakeUpTimerState = JSON.parse(storedState);
           setFirstWakeUpTime(parsedState.firstWakeUpTime);
-          // Don't restore lastTickTime directly, recalculate on first update
+          // Restore lastTickTime to continue accumulation correctly if page reloads mid-interval
+          setLastTickTime(parsedState.lastTickTime);
           setAccumulatedStudiedMs(parsedState.accumulatedStudiedMs);
           setAccumulatedWastedMs(parsedState.accumulatedWastedMs);
           setLastKnownStudyState(parsedState.lastKnownStudyState);
@@ -89,7 +90,8 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     }
 
     // Initialize lastTickTime if it's null when starting the timer
-    if (lastTickTime === null) {
+    // Or if the study state changed since the last tick
+    if (lastTickTime === null || lastKnownStudyState !== isStudyActive) {
         setLastTickTime(Date.now());
         setLastKnownStudyState(isStudyActive); // Initialize based on current study state
     }
@@ -104,16 +106,17 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
             const elapsedMs = now - prevTickTime;
             if (elapsedMs <= 0) return now; // No time passed or clock issue
 
-            if (lastKnownStudyState) {
+            // Use the isStudyActive prop passed from the parent to decide accumulation
+            if (isStudyActive) {
                 setAccumulatedStudiedMs(prev => prev + elapsedMs);
             } else {
                 setAccumulatedWastedMs(prev => prev + elapsedMs);
             }
             // Update display values immediately for responsiveness
-            setDisplayStudiedMs(prev => lastKnownStudyState ? prev + elapsedMs : prev);
-            setDisplayWastedMs(prev => !lastKnownStudyState ? prev + elapsedMs : prev);
+            setDisplayStudiedMs(prev => isStudyActive ? prev + elapsedMs : prev);
+            setDisplayWastedMs(prev => !isStudyActive ? prev + elapsedMs : prev);
 
-            // Update the known state for the *next* interval
+            // Update the known state for the *next* interval based on the *current* prop
             setLastKnownStudyState(isStudyActive);
 
             return now; // Update the last tick time for the next interval calculation
@@ -124,8 +127,9 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
+  // We depend on isStudyActive now to determine how to track time
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted, firstWakeUpTime, isStudyActive]); // Rerun when study state changes or day starts
+  }, [isMounted, firstWakeUpTime, isStudyActive]);
 
 
   const handleStartDay = useCallback(() => {
@@ -137,7 +141,7 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     setAccumulatedWastedMs(0);
     setDisplayStudiedMs(0);
     setDisplayWastedMs(0);
-    setLastKnownStudyState(isStudyActive); // Set initial state
+    setLastKnownStudyState(isStudyActive); // Set initial state based on current parent state
     toast({ title: "🌅 Day Started!", description: "Activity tracking initiated.", variant: "default" });
   }, [isMounted, firstWakeUpTime, toast, isStudyActive]);
 
@@ -160,11 +164,9 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
 
   const totalTrackedTimeForBar = displayStudiedMs + displayWastedMs;
   const studiedPercentage = totalTrackedTimeForBar > 0 ? Math.max(0, Math.min(100, (displayStudiedMs / totalTrackedTimeForBar) * 100)) : 0;
-  const wastedPercentage = totalTrackedTimeForBar > 0 ? Math.max(0, Math.min(100, (displayWastedMs / totalTrackedTimeForBar) * 100)) : 0;
-
-  // Ensure percentages add up to 100 or less, handle potential floating point issues
-   const finalStudiedPercentage = studiedPercentage;
-   const finalWastedPercentage = 100 - finalStudiedPercentage; // Assign remaining to wasted
+  // Ensure percentages add up to 100 or slightly less due to float precision
+  const finalStudiedPercentage = studiedPercentage;
+  const finalWastedPercentage = Math.max(0, 100 - finalStudiedPercentage); // Assign remaining to wasted, ensure non-negative
 
   if (!isMounted) {
     return (
@@ -221,7 +223,7 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
                 <div
                   className={cn(
                     "bg-destructive/70 h-full transition-all duration-500 ease-out flex items-center justify-center text-xs font-bold text-destructive-foreground",
-                    !isStudyActive && "animate-pulse" // Pulse red when not studying
+                    !isStudyActive && firstWakeUpTime !== null && "animate-pulse" // Pulse red when not studying AND day has started
                   )}
                   style={{ width: `${finalWastedPercentage}%` }}
                   title={`Wasted: ${formatMilliseconds(displayWastedMs, true)}`}
@@ -231,10 +233,10 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
               </div>
                <div className="flex justify-between text-xs text-muted-foreground mt-1 px-1">
                  <span className="font-semibold text-success">
-                    Studied: {finalStudiedPercentage > 0 ? formatMilliseconds(displayStudiedMs, true) : '0s'}
+                    Studied: {formatMilliseconds(displayStudiedMs, true)}
                 </span>
                 <span className="font-semibold text-destructive/90">
-                    Wasted: {finalWastedPercentage > 0 ? formatMilliseconds(displayWastedMs, true) : '0s'}
+                    Wasted: {formatMilliseconds(displayWastedMs, true)}
                  </span>
                </div>
             </div>
@@ -265,6 +267,18 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
               0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 2px hsl(var(--primary)/0.7)); }
               50% { opacity: 0.8; transform: scale(1.03); filter: drop-shadow(0 0 4px hsl(var(--primary)/0.9)); }
             }
+           }
+           /* Standard pulse animation for study/waste indication */
+           .animate-pulse {
+               animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+           }
+           @keyframes pulse {
+               0%, 100% {
+                   opacity: 1;
+               }
+               50% {
+                   opacity: .7;
+               }
            }
        `}</style>
     </Card>

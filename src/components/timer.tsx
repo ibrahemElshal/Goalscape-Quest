@@ -277,7 +277,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
         }
     } else { // Trying to start/resume
         setIsActive(true);
-        // onStateChange(true) is handled by the useEffect listening to isActive
+        onStateChange?.(true); // Explicitly notify on start/resume
         toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
     }
   };
