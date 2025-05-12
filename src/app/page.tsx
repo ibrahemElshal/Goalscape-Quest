@@ -418,12 +418,12 @@ export default function Home() {
 
   // --- UI Rendering Helpers ---
    const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />; 
+    if (!isMounted) return <div className="h-5 w-5" />;
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
     const p = Math.max(0, Math.min(100, value)) / 100;
-    const hue = p * 120; 
+    const hue = p * 120;
     return `hsl(${hue}, 70%, 50%)`;
   };
 
@@ -458,8 +458,8 @@ export default function Home() {
       {/* Add Goal Form */}
       <AddGoalForm onAddGoal={addGoal} />
 
-      {/* --- Time Management & Gamification --- */}
-       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+      {/* --- Time Management Grid --- */}
+       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
           <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl">
@@ -481,11 +481,11 @@ export default function Home() {
                 <Stopwatch onStop={handleTimeLog} />
               </CardContent>
             </Card>
-          
-          {/* Wake Up Timer - Spans full width on smaller screens, third column on large */}
-          <div className="md:col-span-2 lg:col-span-1">
+        </div>
+
+        {/* --- Daily Activity Tracker (Moved Here) --- */}
+        <div className="my-6 md:my-8">
             <WakeUpTimer />
-          </div>
         </div>
 
         {/* Achievement Tracker Display */}
@@ -571,4 +571,3 @@ export default function Home() {
     </div>
   );
 }
-
