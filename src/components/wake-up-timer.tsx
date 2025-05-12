@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { RotateCcw, Activity, PlayCircle } from 'lucide-react'; // Using Sunrise, Bed, Activity icons removed Sunrise, Bed
+import { RotateCcw, Activity, PlayCircle } from 'lucide-react'; // Using Activity icons removed Sunrise, Bed
 import { formatMilliseconds } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 const LOCAL_STORAGE_WAKE_UP_TIMER_STATE = 'wakeUpTimerState';
 
 interface WakeUpTimerState {
-  // isAwake: boolean; // No longer needed, implicitly awake after firstWakeUpTime is set
   firstWakeUpTime: number | null;
   lastTickTime: number | null; // Time of the last state change or tick
   accumulatedStudiedMs: number;
@@ -31,6 +30,7 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
   const [accumulatedWastedMs, setAccumulatedWastedMs] = useState<number>(0);
   const [lastKnownStudyState, setLastKnownStudyState] = useState<boolean>(false);
 
+  // Separate state for display values to avoid direct mutation in interval causing double count
   const [displayStudiedMs, setDisplayStudiedMs] = useState<number>(0);
   const [displayWastedMs, setDisplayWastedMs] = useState<number>(0);
 
@@ -47,7 +47,6 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
         try {
           const parsedState: WakeUpTimerState = JSON.parse(storedState);
           setFirstWakeUpTime(parsedState.firstWakeUpTime);
-          // Restore lastTickTime to continue accumulation correctly if page reloads mid-interval
           setLastTickTime(parsedState.lastTickTime);
           setAccumulatedStudiedMs(parsedState.accumulatedStudiedMs);
           setAccumulatedWastedMs(parsedState.accumulatedWastedMs);
@@ -84,64 +83,63 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
   // Core time tracking logic
   useEffect(() => {
     if (!isMounted || !firstWakeUpTime) {
-        // If day hasn't started, clear any existing interval
-         if (intervalRef.current) clearInterval(intervalRef.current);
-        return; // Don't track time if the day hasn't started
+        if (intervalRef.current) clearInterval(intervalRef.current);
+        return;
     }
 
-    // Initialize lastTickTime if it's null when starting the timer
-    // Or if the study state changed since the last tick
     if (lastTickTime === null || lastKnownStudyState !== isStudyActive) {
         setLastTickTime(Date.now());
-        setLastKnownStudyState(isStudyActive); // Initialize based on current study state
+        setLastKnownStudyState(isStudyActive);
     }
 
-    if (intervalRef.current) clearInterval(intervalRef.current); // Clear previous interval
+    if (intervalRef.current) clearInterval(intervalRef.current);
 
     intervalRef.current = setInterval(() => {
         const now = Date.now();
         setLastTickTime(prevTickTime => {
-            if (prevTickTime === null) return now; // Should not happen if initialized above, but safety check
+            if (prevTickTime === null) return now;
 
             const elapsedMs = now - prevTickTime;
-            if (elapsedMs <= 0) return now; // No time passed or clock issue
+            if (elapsedMs <= 0) return now;
 
-            // Use the isStudyActive prop passed from the parent to decide accumulation
             if (isStudyActive) {
                 setAccumulatedStudiedMs(prev => prev + elapsedMs);
             } else {
                 setAccumulatedWastedMs(prev => prev + elapsedMs);
             }
-            // Update display values immediately for responsiveness
-            setDisplayStudiedMs(prev => isStudyActive ? prev + elapsedMs : prev);
-            setDisplayWastedMs(prev => !isStudyActive ? prev + elapsedMs : prev);
 
-            // Update the known state for the *next* interval based on the *current* prop
+            // *** IMPORTANT: Don't update display state here directly based on elapsedMs ***
+            // Display state will be updated by the effect below watching accumulated values.
+
             setLastKnownStudyState(isStudyActive);
-
-            return now; // Update the last tick time for the next interval calculation
+            return now;
         });
 
-    }, 1000); // Update every second
+    }, 1000);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  // We depend on isStudyActive now to determine how to track time
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted, firstWakeUpTime, isStudyActive]);
+  }, [isMounted, firstWakeUpTime, isStudyActive]); // Removed lastTickTime, lastKnownStudyState as they are handled internally now
+
+  // Effect to update display values when accumulated values change
+  useEffect(() => {
+    setDisplayStudiedMs(accumulatedStudiedMs);
+    setDisplayWastedMs(accumulatedWastedMs);
+  }, [accumulatedStudiedMs, accumulatedWastedMs]);
 
 
   const handleStartDay = useCallback(() => {
-    if (!isMounted || firstWakeUpTime) return; // Don't start if already started
+    if (!isMounted || firstWakeUpTime) return;
     const now = Date.now();
     setFirstWakeUpTime(now);
-    setLastTickTime(now); // Initialize tick time
-    setAccumulatedStudiedMs(0); // Ensure clean start
+    setLastTickTime(now);
+    setAccumulatedStudiedMs(0);
     setAccumulatedWastedMs(0);
-    setDisplayStudiedMs(0);
+    setDisplayStudiedMs(0); // Reset display as well
     setDisplayWastedMs(0);
-    setLastKnownStudyState(isStudyActive); // Set initial state based on current parent state
+    setLastKnownStudyState(isStudyActive);
     toast({ title: "🌅 Day Started!", description: "Activity tracking initiated.", variant: "default" });
   }, [isMounted, firstWakeUpTime, toast, isStudyActive]);
 
@@ -164,9 +162,8 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
 
   const totalTrackedTimeForBar = displayStudiedMs + displayWastedMs;
   const studiedPercentage = totalTrackedTimeForBar > 0 ? Math.max(0, Math.min(100, (displayStudiedMs / totalTrackedTimeForBar) * 100)) : 0;
-  // Ensure percentages add up to 100 or slightly less due to float precision
   const finalStudiedPercentage = studiedPercentage;
-  const finalWastedPercentage = Math.max(0, 100 - finalStudiedPercentage); // Assign remaining to wasted, ensure non-negative
+  const finalWastedPercentage = Math.max(0, 100 - finalStudiedPercentage);
 
   if (!isMounted) {
     return (
