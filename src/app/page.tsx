@@ -13,7 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, Bed, Sunrise } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -23,6 +23,7 @@ import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titl
 import { AchievementTracker } from '@/components/achievement-tracker';
 import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
+import { WakeUpTimer } from '@/components/wake-up-timer'; // Import the new component
 
 // Local Storage Keys
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -458,7 +459,7 @@ export default function Home() {
       <AddGoalForm onAddGoal={addGoal} />
 
       {/* --- Time Management & Gamification --- */}
-       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl">
@@ -480,6 +481,11 @@ export default function Home() {
                 <Stopwatch onStop={handleTimeLog} />
               </CardContent>
             </Card>
+          
+          {/* Wake Up Timer - Spans full width on smaller screens, third column on large */}
+          <div className="md:col-span-2 lg:col-span-1">
+            <WakeUpTimer />
+          </div>
         </div>
 
         {/* Achievement Tracker Display */}
@@ -565,3 +571,4 @@ export default function Home() {
     </div>
   );
 }
+
