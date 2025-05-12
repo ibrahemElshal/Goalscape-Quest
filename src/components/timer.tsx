@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
+import { cn, formatMilliseconds } from '@/lib/utils'; // Ensure formatMilliseconds is imported
 
 // Define Pause History Entry Type
 interface PauseEntry {
@@ -50,6 +50,16 @@ const interpolateColor = (progressRatio: number): string => {
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
 const LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY = 'timerInstantFocusMode';
+const LOCAL_STORAGE_TIMER_STATE = 'timerState'; // For persisting running state
+
+interface TimerState {
+    initialMinutes: number;
+    secondsRemaining: number;
+    isActive: boolean;
+    startTime?: number; // When the timer was last started/resumed
+    pauseStartTime?: number; // When the timer was paused
+}
+
 
 const GUILT_QUESTIONS = [
   {
@@ -104,6 +114,10 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
   const [showGuiltDialog, setShowGuiltDialog] = useState<boolean>(false);
   const [currentGuiltQuestionIndex, setCurrentGuiltQuestionIndex] = useState<number>(0);
 
+  // Pause Duration State
+  const [pauseStartTime, setPauseStartTime] = useState<number | null>(null);
+  const [displayPauseDurationMs, setDisplayPauseDurationMs] = useState<number>(0);
+  const pauseTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const totalSeconds = initialMinutes * 60;
 
@@ -113,29 +127,63 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
     // Load data from localStorage
     if (typeof window !== 'undefined') {
+        // Load session count, pause history, instant focus mode
         const storedCount = localStorage.getItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
-        if (storedCount) {
-            setSessionCount(parseInt(storedCount, 10));
-        }
+        if (storedCount) setSessionCount(parseInt(storedCount, 10));
+
         const storedHistory = localStorage.getItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
-        if (storedHistory) {
-            try {
-                const parsedHistory = JSON.parse(storedHistory);
-                if (Array.isArray(parsedHistory)) {
-                    setPauseHistory(parsedHistory);
-                } else {
-                     console.warn("Invalid pause history format in localStorage.");
-                     localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
+        if (storedHistory) { try { const ph = JSON.parse(storedHistory); if (Array.isArray(ph)) setPauseHistory(ph); } catch { localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY); } }
+
+        const storedInstantFocusMode = localStorage.getItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY);
+        if (storedInstantFocusMode) setInstantFocusModeEnabled(storedInstantFocusMode === 'true');
+
+        // Load timer state (running/paused/time remaining)
+        const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
+        let loadedState: TimerState | null = null;
+        if (storedTimerState) { try { loadedState = JSON.parse(storedTimerState); } catch { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }}
+
+        let shouldStartActive = false;
+        let calculatedSecondsRemaining = initialMinutes * 60;
+
+        if (loadedState) {
+            setInitialMinutes(loadedState.initialMinutes); // Restore initial minutes setting
+            calculatedSecondsRemaining = loadedState.secondsRemaining;
+            const now = Date.now();
+
+            if (loadedState.isActive && loadedState.startTime) {
+                // Timer was active when closed, calculate elapsed time
+                const elapsedSeconds = Math.floor((now - loadedState.startTime) / 1000);
+                calculatedSecondsRemaining = Math.max(0, loadedState.secondsRemaining - elapsedSeconds);
+                shouldStartActive = calculatedSecondsRemaining > 0;
+                if (shouldStartActive) {
+                    // Trigger state change notification for the parent
+                     onStateChange?.(true);
                 }
-            } catch (error) {
-                console.error("Error parsing pause history from localStorage:", error);
-                localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
+            } else if (!loadedState.isActive && loadedState.pauseStartTime) {
+                 // Timer was paused when closed
+                 setPauseStartTime(loadedState.pauseStartTime); // Restore pause start time
+                 calculatedSecondsRemaining = loadedState.secondsRemaining; // Restore remaining time
+                 // Do not start active
+                 shouldStartActive = false;
+            } else {
+                 // Timer was stopped or state is inconsistent
+                 calculatedSecondsRemaining = loadedState.initialMinutes * 60;
+                 shouldStartActive = false;
             }
         }
-        const storedInstantFocusMode = localStorage.getItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY);
-        if (storedInstantFocusMode) {
-            setInstantFocusModeEnabled(storedInstantFocusMode === 'true');
-        }
+
+        setSecondsRemaining(calculatedSecondsRemaining);
+        setIsActive(shouldStartActive);
+        // Initial progress calculation
+         const initialTotalSeconds = loadedState?.initialMinutes ? loadedState.initialMinutes * 60 : initialMinutes * 60;
+         if (initialTotalSeconds > 0) {
+             const elapsedSeconds = initialTotalSeconds - calculatedSecondsRemaining;
+             setProgress(Math.max(0, Math.min(100, (elapsedSeconds / initialTotalSeconds) * 100)));
+         } else {
+             setProgress(0);
+         }
+
+
     }
 
     // Initialize Audio only on the client after mount
@@ -149,28 +197,37 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
      return () => {
         if (timerRef.current) clearInterval(timerRef.current);
+        if (pauseTimerRef.current) clearInterval(pauseTimerRef.current); // Clear pause timer interval on unmount
      };
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run only once on mount
 
-  // Save pause history to localStorage whenever it changes
+  // Save comprehensive timer state to localStorage
   useEffect(() => {
-    if (isMounted && typeof window !== 'undefined') {
-        try {
-            localStorage.setItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY, JSON.stringify(pauseHistory));
-        } catch (error) {
-             console.error("Error saving pause history to localStorage:", error);
-        }
-    }
-  }, [pauseHistory, isMounted]);
+    if (!isMounted || typeof window === 'undefined') return;
 
-  // Save instant focus mode to localStorage
-  useEffect(() => {
-    if (isMounted && typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY, String(instantFocusModeEnabled));
-    }
-  }, [instantFocusModeEnabled, isMounted]);
+    const stateToStore: TimerState = {
+        initialMinutes,
+        secondsRemaining,
+        isActive,
+        startTime: isActive ? (Date.now() - ((initialMinutes * 60) - secondsRemaining) * 1000) : undefined,
+        pauseStartTime: !isActive ? pauseStartTime ?? undefined : undefined
+    };
+     try {
+        localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore));
+     } catch (error) {
+         console.error("Error saving timer state to localStorage:", error);
+     }
 
-  // Effect to call onStateChange when isActive changes
+     // Also save other independent states
+     localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, sessionCount.toString());
+     localStorage.setItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY, JSON.stringify(pauseHistory));
+     localStorage.setItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY, String(instantFocusModeEnabled));
+
+  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, instantFocusModeEnabled, pauseStartTime]);
+
+
+  // Effect to call onStateChange when isActive changes (already exists, keep it)
   useEffect(() => {
     if (isMounted) {
         onStateChange?.(isActive);
@@ -182,16 +239,17 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
    // Reset timer function
    const resetTimer = useCallback((logCompletion = false, notifyStateChange = true) => {
     if (timerRef.current) clearInterval(timerRef.current);
+    if (pauseTimerRef.current) clearInterval(pauseTimerRef.current); // Clear pause interval on reset
     const wasActive = isActive; // Capture state before changing it
     setIsActive(false);
+    setPauseStartTime(null); // Clear pause start time
+    setDisplayPauseDurationMs(0); // Clear pause duration display
 
     if (logCompletion && initialMinutes > 0 && secondsRemaining <= 0) { // Log only if timer actually completed a full session
         onTimerComplete?.(initialMinutes * 60 * 1000);
         setSessionCount((prevCount) => {
            const newCount = prevCount + 1;
-           if (typeof window !== 'undefined') {
-             localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, newCount.toString());
-           }
+           // Saving count is handled by the main state saving effect
            return newCount;
        });
 
@@ -213,36 +271,66 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
         onStateChange?.(false);
     }
 
+    // Clear persisted state on explicit reset
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE);
+    }
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMinutes, onTimerComplete, toast, secondsRemaining, isActive, onStateChange]);
 
 
-  // Timer logic
+  // Timer logic (main countdown)
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
 
     if (isActive && secondsRemaining > 0) {
       timerRef.current = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
+        setSecondsRemaining((prev) => {
+            const newSeconds = prev - 1;
+            if (newSeconds <= 0) {
+                if (timerRef.current) clearInterval(timerRef.current);
+                 // Timer completed, trigger reset with logging after short delay
+                setTimeout(() => {
+                    resetTimer(true, true);
+                }, 500);
+                return 0; // Ensure it stops at 0
+            }
+            return newSeconds;
+        });
       }, 1000);
-    } else if (secondsRemaining <= 0 && isActive) { // Timer completed
-       if (timerRef.current) clearInterval(timerRef.current);
-       // setIsActive(false); // Handled by resetTimer
-
-       // Log completion and play sound via resetTimer
-       setTimeout(() => {
-            resetTimer(true, true); // Pass true to indicate logging/sound and state change notification
-        }, 500); // Short delay to allow final UI update
-
     } else { // Timer is not active or already at 0
        if (timerRef.current) clearInterval(timerRef.current);
     }
 
+    // Cleanup function
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, secondsRemaining, isMounted, resetTimer]);
+  }, [isActive, isMounted, resetTimer]); // secondsRemaining removed as dependency to avoid reset loops
+
+
+   // Pause Duration Timer Logic
+   useEffect(() => {
+     if (!isMounted) return;
+
+     if (!isActive && pauseStartTime !== null) {
+       // Start interval to update pause duration display
+       pauseTimerRef.current = setInterval(() => {
+         setDisplayPauseDurationMs(Date.now() - pauseStartTime);
+       }, 100); // Update frequently for smoother display
+     } else {
+       // Clear interval if timer is active or pause hasn't started
+       if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+     }
+
+     // Cleanup function
+     return () => {
+       if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+     };
+   }, [isActive, pauseStartTime, isMounted]);
+
 
   // Update progress bar value
   useEffect(() => {
@@ -257,16 +345,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
 
   const handleToggleTimerClick = () => {
-    if (initialMinutes <= 0) return;
-    const nextIsActive = !isActive;
-
-    if (secondsRemaining <= 0 && !isActive) { // If timer is at 00:00 and not active, reset and start
-       resetTimer(false, false); // Reset without logging completion or notifying state yet
-       setIsActive(true); // Set active *after* reset
-       onStateChange?.(true); // Notify state change after setting active
-       toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
-       return;
-    }
+    if (initialMinutes <= 0 && !isActive) return; // Prevent starting if duration is 0
 
     if (isActive) { // Trying to pause
         if (instantFocusModeEnabled) {
@@ -276,19 +355,35 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
             setShowPauseDialog(true); // Show regular pause confirmation
         }
     } else { // Trying to start/resume
-        setIsActive(true);
-        onStateChange?.(true); // Explicitly notify on start/resume
-        toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
+        if (secondsRemaining <= 0) { // If timer is at 00:00, reset and start
+             resetTimer(false, false); // Reset without logging, don't notify state yet
+             // Small delay to ensure state updates before setting active
+             setTimeout(() => {
+                 setIsActive(true);
+                 onStateChange?.(true); // Notify after setting active
+                 toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
+             }, 50);
+        } else { // Resuming timer
+             setIsActive(true);
+             setPauseStartTime(null); // Clear pause start time on resume
+             setDisplayPauseDurationMs(0); // Clear pause duration display
+             onStateChange?.(true); // Explicitly notify on start/resume
+             toast({ title: "▶️ Focus Resumed!", description: `Continuing quest. ${formatTime(secondsRemaining)} left.`, variant: "default" });
+        }
     }
   };
 
   const confirmPause = () => {
+      const now = Date.now();
       const newPause: PauseEntry = {
-          timestamp: new Date().toISOString(),
+          timestamp: new Date(now).toISOString(),
           reason: pauseReason.trim() || "Taking a short break"
       };
       setPauseHistory(prev => [newPause, ...prev]);
-      setIsActive(false); // This will trigger the useEffect to call onStateChange(false)
+      setIsActive(false); // Stop the main timer interval
+      setPauseStartTime(now); // Record when pause started
+      setDisplayPauseDurationMs(0); // Reset display duration initially
+      // onStateChange is implicitly called by the useEffect watching isActive
       setPauseReason('');
       setShowPauseDialog(false);
       toast({ title: "⏸️ Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
@@ -301,14 +396,14 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
   const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newMinutes = parseInt(event.target.value, 10);
-    if (!isNaN(newMinutes) && newMinutes > 0) {
+    if (!isNaN(newMinutes) && newMinutes >= 1) { // Ensure minimum 1 minute
       setInitialMinutes(newMinutes);
        if (!isActive) { // Only update secondsRemaining if timer is not active
           setSecondsRemaining(newMinutes * 60);
            setProgress(0); // Reset progress visually
        }
-    } else if (event.target.value === '') { // Handle empty input, default to 1 min
-        setInitialMinutes(1);
+    } else if (event.target.value === '' || newMinutes < 1) { // Handle empty or invalid input
+        setInitialMinutes(1); // Default to 1 min
         if (!isActive) {
            setSecondsRemaining(60);
             setProgress(0);
@@ -318,14 +413,13 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
    const resetSessionCount = () => {
        setSessionCount(0);
-       if (typeof window !== 'undefined') {
-           localStorage.removeItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
-       }
+       // Saving handled by main state effect
        toast({ title: "🔄 Focus Point count reset!" });
    };
 
    const clearPauseHistory = () => {
         setPauseHistory([]);
+        // Saving handled by main state effect
         toast({ title: "🧹 Pause history log cleared." });
    };
 
@@ -352,10 +446,17 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
 
   return (
-    <div className="flex flex-col items-center space-y-6 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
+    <div className="flex flex-col items-center space-y-4 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
        <div className="text-7xl md:text-8xl font-mono font-extrabold text-primary tracking-wider tabular-nums text-shadow-glow">
          {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
        </div>
+
+      {/* Pause Duration Display */}
+       {!isActive && pauseStartTime !== null && (
+         <div className="text-center text-sm font-medium text-destructive animate-pulse mt-[-8px] mb-1">
+           Paused for: {formatMilliseconds(displayPauseDurationMs, true)}
+         </div>
+       )}
 
       <div className="w-full max-w-md px-2">
           <Progress
@@ -370,7 +471,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
            />
        </div>
 
-      <div className="flex space-x-3 md:space-x-4 items-center mt-2">
+      <div className="flex space-x-3 md:space-x-4 items-center">
         <Button
             onClick={handleToggleTimerClick}
             variant={isActive ? "destructive" : "default"}
@@ -380,7 +481,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                 !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]",
                 isActive && "bg-destructive hover:bg-destructive/90"
             )}
-            disabled={initialMinutes <= 0}>
+            disabled={initialMinutes <= 0 && !isActive}>
            {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
            <span className="font-bold text-base">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
@@ -413,6 +514,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                   onChange={handleTimeChange}
                   className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70"
                   disabled={isActive}
+                  aria-label="Timer duration in minutes"
                 />
               </div>
 
@@ -443,6 +545,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                               <p className="text-muted-foreground italic">"{entry.reason}"</p>
                           </div>
                       ))}
+                      {pauseHistory.length === 0 && <p className="text-center italic text-muted-foreground py-4">No pauses recorded yet.</p>}
                   </ScrollArea>
                 )}
             </div>
@@ -451,7 +554,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
       </div>
 
       {/* Instant Focus Mode Toggle Button */}
-      <div className="mt-4 w-full flex justify-center px-2">
+      <div className="w-full flex justify-center px-2">
         <Button
           onClick={() => {
             const newModeState = !instantFocusModeEnabled;
@@ -493,6 +596,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                   value={pauseReason}
                   onChange={(e) => setPauseReason(e.target.value)}
                   className="w-full bg-input/70 rounded-lg shadow-inner h-10 text-sm border-border/70"
+                  aria-label="Pause reason input"
                 />
            </div>
           <AlertDialogFooter className="gap-2 sm:gap-3">
