@@ -13,7 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, Bed, Sunrise } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity } from 'lucide-react'; // Removed Bed, Sunrise as they are handled in WakeUpTimer
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -23,7 +23,7 @@ import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titl
 import { AchievementTracker } from '@/components/achievement-tracker';
 import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
-import { WakeUpTimer } from '@/components/wake-up-timer'; // Import the new component
+import { WakeUpTimer } from '@/components/wake-up-timer'; // Import the WakeUpTimer component
 
 // Local Storage Keys
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -60,6 +60,11 @@ export default function Home() {
   const [dailyGoalStudyTime, setDailyGoalStudyTime] = useState<number>(DEFAULT_DAILY_GOAL_STUDY_TIME);
   const [achievedStudyTimeTodayMs, setAchievedStudyTimeTodayMs] = useState<number>(0);
 
+  // State for tracking timer/stopwatch activity
+  const [isTimerActive, setIsTimerActive] = useState<boolean>(false);
+  const [isStopwatchActive, setIsStopwatchActive] = useState<boolean>(false);
+  const isStudyActive = isTimerActive || isStopwatchActive; // Combined state
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -89,7 +94,7 @@ export default function Home() {
       // Reset achieved study time for the new day
       setAchievedStudyTimeTodayMs(0);
       localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
-    } else {
+    } else if (!storedLastVisit) { // Handle first visit
        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today);
     }
 
@@ -401,16 +406,24 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMounted, totalStudyTimeMs, earnedBadges, currentTotalTitle, toast, achievedStudyTimeTodayMs]);
 
+
+  // --- Callbacks for Timer/Stopwatch State Changes ---
+  const handleTimerStateChange = useCallback((isActive: boolean) => {
+      setIsTimerActive(isActive);
+  }, []);
+
+  const handleStopwatchStateChange = useCallback((isActive: boolean) => {
+      setIsStopwatchActive(isActive);
+  }, []);
+
+
   // --- Daily Study Goal Reset Function ---
   const handleResetDailyStudyGoal = useCallback(() => {
     setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
-    setAchievedStudyTimeTodayMs(0); // Reset achieved time for the day
-     if (typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); // Persist the reset
-    }
+    // We keep achieved time today as it reflects actual logged time, resetting the goal doesn't erase progress
     toast({
         title: "Daily Study Goal Reset",
-        description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes. Today's progress towards this goal has also been reset.`,
+        description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes.`,
         variant: "default",
     });
   }, [toast]);
@@ -418,7 +431,7 @@ export default function Home() {
 
   // --- UI Rendering Helpers ---
    const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />;
+    if (!isMounted) return <div className="h-5 w-5" />; // Placeholder for SSR
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
@@ -467,7 +480,7 @@ export default function Home() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Timer onTimerComplete={handleTimeLog} />
+              <Timer onTimerComplete={handleTimeLog} onStateChange={handleTimerStateChange} />
             </CardContent>
           </Card>
 
@@ -478,14 +491,14 @@ export default function Home() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <Stopwatch onStop={handleTimeLog} />
+                <Stopwatch onStop={handleTimeLog} onStateChange={handleStopwatchStateChange} />
               </CardContent>
             </Card>
         </div>
 
         {/* --- Daily Activity Tracker (Moved Here) --- */}
         <div className="my-6 md:my-8">
-            <WakeUpTimer />
+            <WakeUpTimer isStudyActive={isStudyActive} />
         </div>
 
         {/* Achievement Tracker Display */}

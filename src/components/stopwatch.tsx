@@ -26,10 +26,11 @@ const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime';
 
 interface StopwatchProps {
     onStop?: (elapsedTimeMs: number) => void;
+    onStateChange?: (isActive: boolean) => void; // New prop for state changes
 }
 
 
-export function Stopwatch({ onStop }: StopwatchProps) {
+export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
     const [time, setTime] = useState<number>(0);
     const [isActive, setIsActive] = useState<boolean>(false);
     const [laps, setLaps] = useState<Lap[]>([]);
@@ -60,15 +61,18 @@ export function Stopwatch({ onStop }: StopwatchProps) {
         let shouldBeActive = storedActive === 'true';
 
         if (shouldBeActive && storedPausedTime) {
-            shouldBeActive = false; 
+            // If it was paused, it shouldn't start active on load
+            shouldBeActive = false;
+            startTimeRef.current = Date.now() - initialTime; // Set start time based on paused state
         } else if (shouldBeActive && storedStartTime) {
             const startTimestamp = parseInt(storedStartTime, 10);
             if (!isNaN(startTimestamp)) {
+                // Calculate current time based on stored start time
                 initialTime = Date.now() - startTimestamp;
                  // Store the effective start time based on loaded time and current time
-                startTimeRef.current = Date.now() - initialTime;
+                startTimeRef.current = startTimestamp; // Use the actual stored start time
             } else {
-                shouldBeActive = false;
+                shouldBeActive = false; // Invalid start time, treat as not active
             }
         } else {
              // If not active but has time, this means it was paused. Start time needs to be based on this.
@@ -97,20 +101,25 @@ export function Stopwatch({ onStop }: StopwatchProps) {
             }
         }
 
+        // Notify initial state after mount and loading
+        onStateChange?.(shouldBeActive);
+
+
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, []); 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // Run only once on mount
 
     useEffect(() => {
         if (isMounted && isActive) {
-            if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current) !== time) {
+            if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current < time - 50 )) { // Re-sync if significant drift
                startTimeRef.current = Date.now() - time;
             }
 
             timerRef.current = setInterval(() => {
                 setTime(Date.now() - startTimeRef.current);
-            }, 10); 
+            }, 50); // Update interval more frequently for smoother display
 
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
 
@@ -144,22 +153,29 @@ export function Stopwatch({ onStop }: StopwatchProps) {
          if (!isActive) {
             startTimeRef.current = Date.now() - time;
             setIsActive(true);
+            onStateChange?.(true); // Notify parent
             toast({ title: "⏱️ Stopwatch Started", description: "Time is racing!", variant: "default" });
          }
-    }, [isActive, time, toast]);
+    }, [isActive, time, toast, onStateChange]);
 
     const handlePause = useCallback(() => {
          if (isActive) {
             setIsActive(false);
+            onStateChange?.(false); // Notify parent
              if (timerRef.current) clearInterval(timerRef.current);
              toast({ title: "⏸️ Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
-             onStop?.(time);
+             // Consider if onStop should be called on pause or only on reset/explicit stop
+             // onStop?.(time);
          }
-    }, [isActive, time, toast, onStop]);
+    }, [isActive, time, toast, onStateChange]); // Removed onStop from dependencies for now
 
     const handleReset = useCallback(() => {
         const finalTime = time;
+        const wasActive = isActive;
         setIsActive(false);
+        if (wasActive) {
+            onStateChange?.(false); // Notify parent if it was active
+        }
         setTime(0);
         setLaps([]);
         lastLapTimeRef.current = 0;
@@ -174,9 +190,9 @@ export function Stopwatch({ onStop }: StopwatchProps) {
         }
         toast({ title: "🔄 Stopwatch Reset", description: "Ready for a new time trial!" });
         if (finalTime > 0) {
-            onStop?.(finalTime);
+            onStop?.(finalTime); // Call onStop with the final accumulated time on reset
         }
-    }, [toast, onStop, time]);
+    }, [toast, onStop, time, isActive, onStateChange]);
 
      const handleLap = useCallback(() => {
         if (!isActive || time === 0) return;
@@ -212,7 +228,7 @@ export function Stopwatch({ onStop }: StopwatchProps) {
                         <span className="font-bold text-base">Pause</span>
                     </Button>
                 )}
-                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3 border-2 border-secondary hover:border-secondary-foreground/50">
+                 <Button onClick={handleLap} variant="secondary" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-32 md:w-36 py-3 border-2 border-secondary hover:border-secondary-foreground/50" disabled={!isActive}>
                     <Flag className="h-6 w-6 mr-2" />
                     <span className="font-bold text-base">Lap</span>
                 </Button>

@@ -82,9 +82,10 @@ const GUILT_QUESTIONS = [
 
 interface TimerProps {
   onTimerComplete?: (elapsedTimeMs: number) => void;
+  onStateChange?: (isActive: boolean) => void; // New prop for state changes
 }
 
-export function Timer({ onTimerComplete }: TimerProps) {
+export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
   const [initialMinutes, setInitialMinutes] = useState<number>(25);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
@@ -169,13 +170,22 @@ export function Timer({ onTimerComplete }: TimerProps) {
     }
   }, [instantFocusModeEnabled, isMounted]);
 
+  // Effect to call onStateChange when isActive changes
+  useEffect(() => {
+    if (isMounted) {
+        onStateChange?.(isActive);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, isMounted]);
+
 
    // Reset timer function
-   const resetTimer = useCallback((logCompletion = false) => {
+   const resetTimer = useCallback((logCompletion = false, notifyStateChange = true) => {
     if (timerRef.current) clearInterval(timerRef.current);
+    const wasActive = isActive; // Capture state before changing it
     setIsActive(false);
-    
-    if (logCompletion && initialMinutes > 0 && secondsRemaining <=0) { // Log only if timer actually completed a full session
+
+    if (logCompletion && initialMinutes > 0 && secondsRemaining <= 0) { // Log only if timer actually completed a full session
         onTimerComplete?.(initialMinutes * 60 * 1000);
         setSessionCount((prevCount) => {
            const newCount = prevCount + 1;
@@ -194,11 +204,17 @@ export function Timer({ onTimerComplete }: TimerProps) {
         variant: "default",
       });
     }
-    
+
     setSecondsRemaining(initialMinutes * 60);
     setProgress(0); // Reset progress to 0, making the bar appear full from right-to-left perspective
 
-  }, [initialMinutes, onTimerComplete, toast, secondsRemaining]);
+    // Notify parent if state actually changed from active to inactive
+    if (wasActive && notifyStateChange) {
+        onStateChange?.(false);
+    }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMinutes, onTimerComplete, toast, secondsRemaining, isActive, onStateChange]);
 
 
   // Timer logic
@@ -211,11 +227,11 @@ export function Timer({ onTimerComplete }: TimerProps) {
       }, 1000);
     } else if (secondsRemaining <= 0 && isActive) { // Timer completed
        if (timerRef.current) clearInterval(timerRef.current);
-       // setIsActive(false); // This will be handled by resetTimer
-       
+       // setIsActive(false); // Handled by resetTimer
+
        // Log completion and play sound via resetTimer
        setTimeout(() => {
-            resetTimer(true); // Pass true to indicate logging and sound
+            resetTimer(true, true); // Pass true to indicate logging/sound and state change notification
         }, 500); // Short delay to allow final UI update
 
     } else { // Timer is not active or already at 0
@@ -242,10 +258,12 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
   const handleToggleTimerClick = () => {
     if (initialMinutes <= 0) return;
+    const nextIsActive = !isActive;
 
     if (secondsRemaining <= 0 && !isActive) { // If timer is at 00:00 and not active, reset and start
-       resetTimer(false); // Reset without logging completion (it's a new start)
-       setTimeout(() => setIsActive(true), 10); // Start after a brief moment for state update
+       resetTimer(false, false); // Reset without logging completion or notifying state yet
+       setIsActive(true); // Set active *after* reset
+       onStateChange?.(true); // Notify state change after setting active
        toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
        return;
     }
@@ -257,8 +275,9 @@ export function Timer({ onTimerComplete }: TimerProps) {
         } else {
             setShowPauseDialog(true); // Show regular pause confirmation
         }
-    } else { // Trying to start
+    } else { // Trying to start/resume
         setIsActive(true);
+        // onStateChange(true) is handled by the useEffect listening to isActive
         toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
     }
   };
@@ -269,7 +288,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
           reason: pauseReason.trim() || "Taking a short break"
       };
       setPauseHistory(prev => [newPause, ...prev]);
-      setIsActive(false);
+      setIsActive(false); // This will trigger the useEffect to call onStateChange(false)
       setPauseReason('');
       setShowPauseDialog(false);
       toast({ title: "⏸️ Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
@@ -340,11 +359,11 @@ export function Timer({ onTimerComplete }: TimerProps) {
 
       <div className="w-full max-w-md px-2">
           <Progress
-            value={progress} 
+            value={progress}
             className="h-6 w-full bg-muted/80 rounded-full overflow-hidden border-2 border-primary/30 shadow-lg"
-            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" 
-            indicatorStyle={{ 
-                backgroundColor: progressBarColor, 
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full"
+            indicatorStyle={{
+                backgroundColor: progressBarColor,
                 boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset`,
                 transform: `translateX(-${100 - (progress || 0)}%)`
             }}
@@ -359,13 +378,13 @@ export function Timer({ onTimerComplete }: TimerProps) {
             className={cn(
                 "rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 text-primary-foreground",
                 !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]",
-                isActive && "bg-destructive hover:bg-destructive/90" 
+                isActive && "bg-destructive hover:bg-destructive/90"
             )}
             disabled={initialMinutes <= 0}>
            {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
            <span className="font-bold text-base">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
-        <Button onClick={() => resetTimer(false)} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 border-2 hover:border-primary/70">
+        <Button onClick={() => resetTimer(false, true)} variant="outline" size="lg" className="rounded-full shadow-lg transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 border-2 hover:border-primary/70">
           <RotateCcw className="h-6 w-6 mr-2 group-hover:animate-spin-slow" />
            <span className="font-bold text-base">Reset</span>
         </Button>
@@ -430,7 +449,7 @@ export function Timer({ onTimerComplete }: TimerProps) {
           </PopoverContent>
         </Popover>
       </div>
-      
+
       {/* Instant Focus Mode Toggle Button */}
       <div className="mt-4 w-full flex justify-center px-2">
         <Button
@@ -504,9 +523,9 @@ export function Timer({ onTimerComplete }: TimerProps) {
                     <Button variant="outline" onClick={handleCancelGuiltPause} className="rounded-full px-6 py-2.5 shadow-md hover:bg-muted/20 transition-colors flex-1 sm:flex-initial">
                        No, I'll Continue Working
                     </Button>
-                    <Button 
-                        variant="destructive" 
-                        onClick={handleConfirmGuiltPause} 
+                    <Button
+                        variant="destructive"
+                        onClick={handleConfirmGuiltPause}
                         className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial"
                     >
                         {currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1 ? "Acknowledge & Next Question" : "Yes, I Still Want to Pause"}
@@ -525,18 +544,17 @@ export function Timer({ onTimerComplete }: TimerProps) {
              text-shadow: 0 0 12px hsl(var(--primary) / 0.8), 0 0 24px hsl(var(--primary) / 0.5);
         }
         .animate-pulse-glow { animation: pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-         @keyframes pulse-glow { 
-             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.6)); } 
-             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.8)); } 
+         @keyframes pulse-glow {
+             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.6)); }
+             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.8)); }
          }
          .dark .animate-pulse-glow {
-            @keyframes pulse-glow { 
-             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.8)); } 
-             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.9)); } 
+            @keyframes pulse-glow {
+             0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px hsl(var(--warning)/0.8)); }
+             50% { opacity: 0.85; transform: scale(1.03); filter: drop-shadow(0 0 6px hsl(var(--warning)/0.9)); }
            }
          }
        `}</style>
     </div>
   );
 }
-
