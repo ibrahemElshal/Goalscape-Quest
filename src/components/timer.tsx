@@ -144,6 +144,8 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
 
         let shouldStartActive = false;
         let calculatedSecondsRemaining = initialMinutes * 60;
+        let loadedPauseStartTime: number | null = null;
+
 
         if (loadedState) {
             setInitialMinutes(loadedState.initialMinutes); // Restore initial minutes setting
@@ -159,9 +161,10 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                     // Trigger state change notification for the parent
                      onStateChange?.(true);
                 }
+                loadedPauseStartTime = null; // Clear pause start time if timer was active
             } else if (!loadedState.isActive && loadedState.pauseStartTime) {
                  // Timer was paused when closed
-                 setPauseStartTime(loadedState.pauseStartTime); // Restore pause start time
+                 loadedPauseStartTime = loadedState.pauseStartTime; // Restore pause start time
                  calculatedSecondsRemaining = loadedState.secondsRemaining; // Restore remaining time
                  // Do not start active
                  shouldStartActive = false;
@@ -169,9 +172,10 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
                  // Timer was stopped or state is inconsistent
                  calculatedSecondsRemaining = loadedState.initialMinutes * 60;
                  shouldStartActive = false;
+                 loadedPauseStartTime = null;
             }
         }
-
+        setPauseStartTime(loadedPauseStartTime);
         setSecondsRemaining(calculatedSecondsRemaining);
         setIsActive(shouldStartActive);
         // Initial progress calculation
@@ -211,7 +215,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
         secondsRemaining,
         isActive,
         startTime: isActive ? (Date.now() - ((initialMinutes * 60) - secondsRemaining) * 1000) : undefined,
-        pauseStartTime: !isActive ? pauseStartTime ?? undefined : undefined
+        pauseStartTime: !isActive && secondsRemaining > 0 ? pauseStartTime ?? undefined : undefined // Store pauseStartTime only if paused and not at 0
     };
      try {
         localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore));
@@ -315,21 +319,24 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
    useEffect(() => {
      if (!isMounted) return;
 
-     if (!isActive && pauseStartTime !== null) {
+     if (!isActive && pauseStartTime !== null && secondsRemaining > 0) { // Only run if paused AND timer not at 0
        // Start interval to update pause duration display
        pauseTimerRef.current = setInterval(() => {
          setDisplayPauseDurationMs(Date.now() - pauseStartTime);
        }, 100); // Update frequently for smoother display
      } else {
-       // Clear interval if timer is active or pause hasn't started
+       // Clear interval if timer is active or pause hasn't started or timer at 0
        if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+       if (isActive || secondsRemaining <= 0) { // If timer becomes active or hits 0, reset display
+            setDisplayPauseDurationMs(0);
+       }
      }
 
      // Cleanup function
      return () => {
        if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
      };
-   }, [isActive, pauseStartTime, isMounted]);
+   }, [isActive, pauseStartTime, isMounted, secondsRemaining]);
 
 
   // Update progress bar value
@@ -382,7 +389,7 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
       setPauseHistory(prev => [newPause, ...prev]);
       setIsActive(false); // Stop the main timer interval
       setPauseStartTime(now); // Record when pause started
-      setDisplayPauseDurationMs(0); // Reset display duration initially
+      setDisplayPauseDurationMs(0); // Reset display duration initially, interval will update
       // onStateChange is implicitly called by the useEffect watching isActive
       setPauseReason('');
       setShowPauseDialog(false);
@@ -450,13 +457,6 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
        <div className="text-7xl md:text-8xl font-mono font-extrabold text-primary tracking-wider tabular-nums text-shadow-glow">
          {isMounted ? formatTime(secondsRemaining) : formatTime(initialMinutes * 60)}
        </div>
-
-      {/* Pause Duration Display */}
-       {!isActive && pauseStartTime !== null && (
-         <div className="text-center text-sm font-medium text-destructive animate-pulse mt-[-8px] mb-1">
-           Paused for: {formatMilliseconds(displayPauseDurationMs, true)}
-         </div>
-       )}
 
       <div className="w-full max-w-md px-2">
           <Progress
@@ -575,6 +575,13 @@ export function Timer({ onTimerComplete, onStateChange }: TimerProps) {
           Instant Focus: {instantFocusModeEnabled ? 'ON' : 'OFF'}
         </Button>
       </div>
+
+      {/* Pause Duration Display - MOVED HERE */}
+      {!isActive && pauseStartTime !== null && secondsRemaining > 0 && (
+         <div className="text-center text-sm font-medium text-destructive animate-pulse mt-3">
+           Paused for: {formatMilliseconds(displayPauseDurationMs, true)}
+         </div>
+       )}
 
 
        {/* Regular Pause Dialog */}
