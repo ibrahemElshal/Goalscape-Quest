@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -8,7 +9,7 @@ interface GoalListProps {
   goals: Goal[];
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id: string) => void;
-  onEditGoal: (id: string, newText: string) => void;
+  onEditGoal: (id: string, newText: string, newApproxTimeMinutes?: number) => void;
   onAddSubtask: (goalId: string, text: string) => void;
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
@@ -46,3 +47,4 @@ export function GoalList({
     </ul>
   );
 }
+

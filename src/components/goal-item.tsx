@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -14,7 +15,7 @@ interface GoalItemProps {
   goal: Goal;
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id:string) => void;
-  onEditGoal: (id: string, newText: string) => void;
+  onEditGoal: (id: string, newText: string, newApproxTimeMinutes?: number) => void;
   onAddSubtask: (goalId: string, text: string) => void;
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
@@ -35,29 +36,38 @@ export function GoalItem({
 }: GoalItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(goal.text);
+  const [editApproxTime, setEditApproxTime] = useState<string>(
+    goal.approximateTimeMs ? String(Math.round(goal.approximateTimeMs / (60 * 1000))) : ''
+  );
   const [newSubtaskText, setNewSubtaskText] = useState('');
   const [showSubtasks, setShowSubtasks] = useState(true); // Default to true if has subtasks, else doesn't matter
   const [showAddSubtask, setShowAddSubtask] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const timeInputRef = useRef<HTMLInputElement>(null);
   const subtaskInputRef = useRef<HTMLInputElement>(null);
 
   const handleEdit = () => {
     setIsEditing(true);
+    setEditText(goal.text);
+    setEditApproxTime(goal.approximateTimeMs ? String(Math.round(goal.approximateTimeMs / (60 * 1000))) : '');
   };
 
   const handleSave = () => {
     if (editText.trim() !== '') {
-      onEditGoal(goal.id, editText.trim());
+      const timeInMinutes = parseInt(editApproxTime, 10);
+      const newApproxTimeMinutes = isNaN(timeInMinutes) || timeInMinutes <= 0 ? undefined : timeInMinutes;
+      onEditGoal(goal.id, editText.trim(), newApproxTimeMinutes);
       setIsEditing(false);
     } else {
-      // Optionally delete if text is empty, or revert
-      setEditText(goal.text); // Revert if empty
+      setEditText(goal.text); 
+      setEditApproxTime(goal.approximateTimeMs ? String(Math.round(goal.approximateTimeMs / (60 * 1000))) : '');
       setIsEditing(false);
     }
   };
 
   const handleCancel = () => {
     setEditText(goal.text);
+    setEditApproxTime(goal.approximateTimeMs ? String(Math.round(goal.approximateTimeMs / (60 * 1000))) : '');
     setIsEditing(false);
   };
 
@@ -70,8 +80,8 @@ export function GoalItem({
   };
 
   const handleAddSubtaskClick = () => {
-      setShowAddSubtask(prev => !prev); // Toggle input display
-      if (!showSubtasks && !goal.subtasks?.length) setShowSubtasks(true); // Auto-expand if adding first subtask
+      setShowAddSubtask(prev => !prev); 
+      if (!showSubtasks && !goal.subtasks?.length) setShowSubtasks(true); 
   };
 
   const handleAddSubtaskSubmit = (e?: React.FormEvent) => {
@@ -79,8 +89,8 @@ export function GoalItem({
     if (newSubtaskText.trim() !== '') {
       onAddSubtask(goal.id, newSubtaskText.trim());
       setNewSubtaskText('');
-      setShowAddSubtask(false); // Hide after adding
-      setShowSubtasks(true); // Ensure subtasks are shown
+      setShowAddSubtask(false); 
+      setShowSubtasks(true); 
     }
   };
 
@@ -115,7 +125,6 @@ export function GoalItem({
   const completedSubtasks = goal.subtasks?.filter(st => st.completed).length ?? 0;
   const totalSubtasks = goal.subtasks?.length ?? 0;
   
-  // Goal completion status for progress bar should be based on subtasks if they exist
   const isGoalEffectivelyComplete = hasSubtasks ? (totalSubtasks > 0 && completedSubtasks === totalSubtasks) : goal.completed;
   const subtaskProgress = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : (goal.completed ? 100 : 0);
 
@@ -123,7 +132,7 @@ export function GoalItem({
   const getSubtaskProgressBarColor = (value: number): string => {
     if (listType === 'completed' || (hasSubtasks && value === 100) || (!hasSubtasks && goal.completed)) return 'hsl(var(--success))';
     const p = Math.max(0, Math.min(100, value)) / 100;
-    const hue = p * 120; // From red (0) to green (120)
+    const hue = p * 120; 
     return `hsl(${hue}, 70%, 50%)`;
   };
   
@@ -135,8 +144,8 @@ export function GoalItem({
         listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
         "animate-fade-in transform hover:-translate-y-0.5"
         )}>
-      <div className="flex items-start space-x-3"> {/* Changed to items-start */}
-        <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center pt-0.5"> {/* Added pt-0.5 for alignment */}
+      <div className="flex items-start space-x-3"> 
+        <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center pt-0.5"> 
             {hasSubtasks ? (
                <Button variant="ghost" size="icon" onClick={() => setShowSubtasks(!showSubtasks)} className="h-7 w-7 -ml-1 text-muted-foreground hover:text-primary rounded-full hover:bg-primary/10 transition-colors" aria-label={showSubtasks ? "Hide objectives" : "Show objectives"}>
                  {showSubtasks ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
@@ -148,19 +157,38 @@ export function GoalItem({
             )}
         </div>
 
-        <div className="flex-grow min-w-0"> {/* Added for better wrapping */}
+        <div className="flex-grow min-w-0"> 
           {isEditing ? (
-            <div className="flex-grow flex items-center space-x-2">
+            <div className="flex-grow flex flex-col space-y-2">
               <Input
                 ref={inputRef}
                 type="text"
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
                 onKeyDown={handleKeyDown}
-                onBlur={handleSave}
                 className="flex-grow h-9 bg-input/60 rounded-lg px-3 text-base border-border/70 shadow-inner"
                 aria-label="Edit quest text"
               />
+              <div className="flex items-center space-x-2">
+                <Clock className="h-4 w-4 text-muted-foreground/70" />
+                <Input
+                  ref={timeInputRef}
+                  type="number"
+                  placeholder="Mins"
+                  value={editApproxTime}
+                  onChange={(e) => setEditApproxTime(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  className="w-28 h-9 bg-input/60 rounded-lg shadow-inner border-border/70 text-center font-semibold text-sm"
+                  min="0"
+                  aria-label="Edit estimated time in minutes"
+                />
+                <Button variant="ghost" size="icon" onClick={handleSave} className="h-8 w-8 rounded-full hover:bg-success/20 transform hover:scale-110" aria-label="Save changes">
+                  <Save className="h-4.5 w-4.5 text-success" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={handleCancel} className="h-8 w-8 rounded-full hover:bg-muted-foreground/20 transform hover:scale-110" aria-label="Cancel edit">
+                  <X className="h-4.5 w-4.5 text-muted-foreground" />
+                </Button>
+              </div>
             </div>
           ) : (
             <label
@@ -179,8 +207,7 @@ export function GoalItem({
           )}
         </div>
         
-        {/* Estimate and Action Buttons */}
-        <div className="flex items-center space-x-1.5 shrink-0 self-start pt-0.5"> {/* self-start pt-0.5 */}
+        <div className="flex items-center space-x-1.5 shrink-0 self-start pt-0.5"> 
           {goal.approximateTimeMs && !isEditing && (
             <span className="text-xs font-medium text-muted-foreground/80 flex items-center gap-0.5 whitespace-nowrap mr-1">
               <Clock size={12} className="text-primary/70" />
@@ -204,7 +231,7 @@ export function GoalItem({
       </div>
 
        {(hasSubtasks || (!hasSubtasks && listType === 'today')) && (
-         <div className="pl-[calc(1.75rem+0.75rem)] pr-1 mt-1.5"> {/* Indent progress bar: icon width + space */}
+         <div className="pl-[calc(1.75rem+0.75rem)] pr-1 mt-1.5"> 
              <Progress
                  value={subtaskProgress}
                  className="h-2.5 w-full bg-muted/70 rounded-full border border-border/50 shadow-inner overflow-hidden"
@@ -270,3 +297,4 @@ export function GoalItem({
     </li>
   );
 }
+
