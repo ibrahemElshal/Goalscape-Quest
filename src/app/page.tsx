@@ -234,8 +234,14 @@ export default function Home() {
   }, []);
 
   // --- Goal Management Functions ---
-    const addGoal = (text: string) => {
-    const newGoal: Goal = { id: Date.now().toString(), text, completed: false, subtasks: [] };
+  const addGoal = (text: string, approximateTimeMinutes?: number) => {
+    const newGoal: Goal = { 
+      id: Date.now().toString(), 
+      text, 
+      completed: false, 
+      subtasks: [],
+      approximateTimeMs: approximateTimeMinutes ? approximateTimeMinutes * 60 * 1000 : undefined,
+    };
     setGoals(prev => [newGoal, ...prev]);
   };
    const toggleGoal = (id: string) => {

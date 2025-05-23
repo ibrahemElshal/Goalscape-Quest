@@ -9,4 +9,5 @@ export interface Goal {
   text: string;
   completed: boolean;
   subtasks?: Subtask[];
+  approximateTimeMs?: number; // Added approximate time in milliseconds
 }

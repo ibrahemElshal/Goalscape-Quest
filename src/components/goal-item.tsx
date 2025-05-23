@@ -5,8 +5,8 @@ import type { Goal, Subtask } from '@/types/goal';
 import { Button } from '@/components/ui/button';
 // Checkbox is used in SubtaskItem, not directly here unless for a different purpose
 import { Input } from '@/components/ui/input';
-import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, ShieldQuestion, ShieldCheck, Axe, CheckSquare, Square } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, ShieldQuestion, ShieldCheck, Axe, CheckSquare, Square, Clock } from 'lucide-react'; // Added Clock
+import { cn, formatMilliseconds } from '@/lib/utils'; // Added formatMilliseconds
 import { SubtaskList } from './subtask-list';
 import { Progress } from '@/components/ui/progress';
 
@@ -135,8 +135,8 @@ export function GoalItem({
         listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
         "animate-fade-in transform hover:-translate-y-0.5"
         )}>
-      <div className="flex items-center space-x-3">
-        <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center">
+      <div className="flex items-start space-x-3"> {/* Changed to items-start */}
+        <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center pt-0.5"> {/* Added pt-0.5 for alignment */}
             {hasSubtasks ? (
                <Button variant="ghost" size="icon" onClick={() => setShowSubtasks(!showSubtasks)} className="h-7 w-7 -ml-1 text-muted-foreground hover:text-primary rounded-full hover:bg-primary/10 transition-colors" aria-label={showSubtasks ? "Hide objectives" : "Show objectives"}>
                  {showSubtasks ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
@@ -148,48 +148,59 @@ export function GoalItem({
             )}
         </div>
 
-        {isEditing ? (
-          <div className="flex-grow flex items-center space-x-2">
-            <Input
-              ref={inputRef}
-              type="text"
-              value={editText}
-              onChange={(e) => setEditText(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onBlur={handleSave}
-              className="flex-grow h-9 bg-input/60 rounded-lg px-3 text-base border-border/70 shadow-inner"
-              aria-label="Edit quest text"
-            />
-          </div>
-        ) : (
-          <label
-            onClick={!isEditing ? handleEdit : undefined}
-            className={cn(
-              'flex-grow cursor-pointer text-base font-semibold transition-colors duration-200',
-              (listType === 'completed' && isGoalEffectivelyComplete) ? 'line-through text-muted-foreground/80' : 'text-card-foreground',
-              'hover:text-primary/80'
-            )}
-          >
-            {goal.text}
-             {hasSubtasks && (
-               <span className="ml-2 text-xs font-bold text-muted-foreground opacity-80">({completedSubtasks}/{totalSubtasks} Done)</span>
-             )}
-          </label>
-        )}
-
-        {!isEditing && (
-          <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-            <Button variant="ghost" size="icon" onClick={handleAddSubtaskClick} className="h-8 w-8 rounded-full hover:bg-success/15 transform hover:scale-110 transition-all" aria-label="Add objective">
-              <Plus className="h-4.5 w-4.5 text-success" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={handleEdit} className="h-8 w-8 rounded-full hover:bg-primary/15 transform hover:scale-110 transition-all" aria-label="Edit quest">
-              <Edit className="h-4.5 w-4.5 text-primary" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onDeleteGoal(goal.id)} className="h-8 w-8 rounded-full hover:bg-destructive/15 transform hover:scale-110 transition-all" aria-label="Abandon quest">
-              <Trash2 className="h-4.5 w-4.5 text-destructive" />
-            </Button>
-          </div>
-        )}
+        <div className="flex-grow min-w-0"> {/* Added for better wrapping */}
+          {isEditing ? (
+            <div className="flex-grow flex items-center space-x-2">
+              <Input
+                ref={inputRef}
+                type="text"
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onBlur={handleSave}
+                className="flex-grow h-9 bg-input/60 rounded-lg px-3 text-base border-border/70 shadow-inner"
+                aria-label="Edit quest text"
+              />
+            </div>
+          ) : (
+            <label
+              onClick={!isEditing ? handleEdit : undefined}
+              className={cn(
+                'cursor-pointer text-base font-semibold transition-colors duration-200',
+                (listType === 'completed' && isGoalEffectivelyComplete) ? 'line-through text-muted-foreground/80' : 'text-card-foreground',
+                'hover:text-primary/80'
+              )}
+            >
+              {goal.text}
+              {hasSubtasks && (
+                 <span className="ml-2 text-xs font-bold text-muted-foreground opacity-80">({completedSubtasks}/{totalSubtasks} Done)</span>
+              )}
+            </label>
+          )}
+        </div>
+        
+        {/* Estimate and Action Buttons */}
+        <div className="flex items-center space-x-1.5 shrink-0 self-start pt-0.5"> {/* self-start pt-0.5 */}
+          {goal.approximateTimeMs && !isEditing && (
+            <span className="text-xs font-medium text-muted-foreground/80 flex items-center gap-0.5 whitespace-nowrap mr-1">
+              <Clock size={12} className="text-primary/70" />
+              {formatMilliseconds(goal.approximateTimeMs, true)}
+            </span>
+          )}
+          {!isEditing && (
+            <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+              <Button variant="ghost" size="icon" onClick={handleAddSubtaskClick} className="h-8 w-8 rounded-full hover:bg-success/15 transform hover:scale-110 transition-all" aria-label="Add objective">
+                <Plus className="h-4.5 w-4.5 text-success" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={handleEdit} className="h-8 w-8 rounded-full hover:bg-primary/15 transform hover:scale-110 transition-all" aria-label="Edit quest">
+                <Edit className="h-4.5 w-4.5 text-primary" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => onDeleteGoal(goal.id)} className="h-8 w-8 rounded-full hover:bg-destructive/15 transform hover:scale-110 transition-all" aria-label="Abandon quest">
+                <Trash2 className="h-4.5 w-4.5 text-destructive" />
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
        {(hasSubtasks || (!hasSubtasks && listType === 'today')) && (
