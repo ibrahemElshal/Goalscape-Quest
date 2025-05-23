@@ -1,15 +1,16 @@
+
 'use client';
 
 import React from 'react';
 import type { Subtask } from '@/types/goal';
-import { SubtaskItem } from './subtask-item'; // Assuming you have SubtaskItem component
+import { SubtaskItem } from './subtask-item'; 
 
 interface SubtaskListProps {
   goalId: string;
   subtasks: Subtask[];
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
-  onEditSubtask: (goalId: string, subtaskId: string, newText: string) => void;
+  onEditSubtask: (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => void; // Updated signature
   parentCompleted: boolean;
 }
 
@@ -30,7 +31,7 @@ export function SubtaskList({
           subtask={subtask}
           onToggleSubtask={onToggleSubtask}
           onDeleteSubtask={onDeleteSubtask}
-          onEditSubtask={onEditSubtask}
+          onEditSubtask={onEditSubtask} // Pass the updated prop
           parentCompleted={parentCompleted}
         />
       ))}

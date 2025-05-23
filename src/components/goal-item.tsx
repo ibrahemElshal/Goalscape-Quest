@@ -16,10 +16,10 @@ interface GoalItemProps {
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id:string) => void;
   onEditGoal: (id: string, newText: string, newApproxTimeMinutes?: number) => void;
-  onAddSubtask: (goalId: string, text: string) => void;
+  onAddSubtask: (goalId: string, text: string, approximateTimeMinutes?: number) => void; // Updated signature
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
-  onEditSubtask: (goalId: string, subtaskId: string, newText: string) => void;
+  onEditSubtask: (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => void; // Updated signature
   listType: 'today' | 'completed';
 }
 
@@ -40,11 +40,13 @@ export function GoalItem({
     goal.approximateTimeMs ? String(Math.round(goal.approximateTimeMs / (60 * 1000))) : ''
   );
   const [newSubtaskText, setNewSubtaskText] = useState('');
+  const [newSubtaskApproxTime, setNewSubtaskApproxTime] = useState(''); // State for new subtask's time
   const [showSubtasks, setShowSubtasks] = useState(true); // Default to true if has subtasks, else doesn't matter
   const [showAddSubtask, setShowAddSubtask] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timeInputRef = useRef<HTMLInputElement>(null);
   const subtaskInputRef = useRef<HTMLInputElement>(null);
+  const subtaskTimeInputRef = useRef<HTMLInputElement>(null); // Ref for subtask time input
 
   const handleEdit = () => {
     setIsEditing(true);
@@ -87,8 +89,11 @@ export function GoalItem({
   const handleAddSubtaskSubmit = (e?: React.FormEvent) => {
      e?.preventDefault();
     if (newSubtaskText.trim() !== '') {
-      onAddSubtask(goal.id, newSubtaskText.trim());
+      const timeInMinutes = parseInt(newSubtaskApproxTime, 10);
+      const approxTime = isNaN(timeInMinutes) || timeInMinutes <= 0 ? undefined : timeInMinutes;
+      onAddSubtask(goal.id, newSubtaskText.trim(), approxTime);
       setNewSubtaskText('');
+      setNewSubtaskApproxTime(''); // Reset subtask time input
       setShowAddSubtask(false); 
       setShowSubtasks(true); 
     }
@@ -99,12 +104,14 @@ export function GoalItem({
       handleAddSubtaskSubmit();
     } else if (event.key === 'Escape') {
        setNewSubtaskText('');
+       setNewSubtaskApproxTime('');
        setShowAddSubtask(false);
     }
   };
 
   const handleCancelAddSubtask = () => {
     setNewSubtaskText('');
+    setNewSubtaskApproxTime('');
     setShowAddSubtask(false);
   };
 
@@ -243,8 +250,8 @@ export function GoalItem({
 
 
        {showAddSubtask && (
-        <div className="pl-[calc(1.75rem+0.75rem)] flex items-center space-x-2 mt-2.5 animate-fade-in-fast">
-          <Axe className="h-4.5 w-4.5 text-muted-foreground flex-shrink-0"/>
+        <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.75rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast">
+          <Axe className="h-4.5 w-4.5 text-muted-foreground flex-shrink-0 mt-1.5 sm:mt-0"/>
           <Input
             ref={subtaskInputRef}
             type="text"
@@ -255,13 +262,27 @@ export function GoalItem({
             className="flex-grow h-8 text-sm bg-input/60 rounded-lg px-2.5 border-border/60 shadow-inner"
             aria-label="New objective input"
           />
-          <Button variant="ghost" size="icon" onClick={handleAddSubtaskSubmit} className="h-8 w-8 rounded-full hover:bg-success/20 transform hover:scale-110" aria-label="Save objective">
+          <div className="relative flex items-center">
+            <Clock className="absolute left-1.5 h-3.5 w-3.5 text-muted-foreground/60 pointer-events-none" />
+            <Input
+              ref={subtaskTimeInputRef}
+              type="number"
+              placeholder="Mins"
+              value={newSubtaskApproxTime}
+              onChange={(e) => setNewSubtaskApproxTime(e.target.value)}
+              onKeyDown={handleSubtaskKeyDown}
+              className="w-24 h-8 text-xs bg-input/60 rounded-lg shadow-inner border-border/60 text-center font-semibold pl-6 pr-1"
+              min="0"
+              aria-label="Estimated time in minutes for new objective"
+            />
+          </div>
+          <Button type="submit" variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-success/20 transform hover:scale-110" aria-label="Save objective">
             <Save className="h-4 w-4 text-success" />
           </Button>
-           <Button variant="ghost" size="icon" onClick={handleCancelAddSubtask} className="h-8 w-8 rounded-full hover:bg-muted-foreground/20 transform hover:scale-110" aria-label="Cancel adding objective">
+           <Button type="button" variant="ghost" size="icon" onClick={handleCancelAddSubtask} className="h-8 w-8 rounded-full hover:bg-muted-foreground/20 transform hover:scale-110" aria-label="Cancel adding objective">
             <X className="h-4 w-4 text-muted-foreground" />
           </Button>
-        </div>
+        </form>
       )}
 
 
@@ -272,7 +293,7 @@ export function GoalItem({
             subtasks={goal.subtasks || []}
             onToggleSubtask={onToggleSubtask}
             onDeleteSubtask={onDeleteSubtask}
-            onEditSubtask={onEditSubtask}
+            onEditSubtask={onEditSubtask} // Pass the updated prop
             parentCompleted={isGoalEffectivelyComplete}
           />
         </div>
@@ -297,4 +318,3 @@ export function GoalItem({
     </li>
   );
 }
-

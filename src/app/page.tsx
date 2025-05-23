@@ -273,8 +273,13 @@ export default function Home() {
   };
 
   // --- Subtask Management Functions ---
-   const addSubtask = (goalId: string, text: string) => {
-    const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false };
+   const addSubtask = (goalId: string, text: string, approximateTimeMinutes?: number) => {
+    const newSubtask: Subtask = { 
+      id: Date.now().toString(), 
+      text, 
+      completed: false,
+      approximateTimeMs: approximateTimeMinutes ? approximateTimeMinutes * 60 * 1000 : undefined,
+    };
     let parentGoalListType: 'today' | 'completed' | null = null;
     let parentGoal = goals.find(g => g.id === goalId);
     if (parentGoal) parentGoalListType = 'today';
@@ -323,8 +328,18 @@ export default function Home() {
         else setCompletedGoals(prev => prev.map(g => g.id === goalId ? updatedGoal : g));
     }
   };
-  const editSubtask = (goalId: string, subtaskId: string, newText: string) => {
-    const updateGoalList = (list: Goal[]) => list.map(goal => { if (goal.id === goalId) { const updatedSubtasks = goal.subtasks?.map(st => st.id === subtaskId ? { ...st, text: newText } : st) || []; return { ...goal, subtasks: updatedSubtasks }; } return goal; });
+  const editSubtask = (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => {
+    const updateGoalList = (list: Goal[]) => list.map(goal => { 
+      if (goal.id === goalId) { 
+        const updatedSubtasks = goal.subtasks?.map(st => 
+          st.id === subtaskId 
+          ? { ...st, text: newText, approximateTimeMs: newApproxTimeMinutes !== undefined ? newApproxTimeMinutes * 60 * 1000 : undefined } 
+          : st
+        ) || []; 
+        return { ...goal, subtasks: updatedSubtasks }; 
+      } 
+      return goal; 
+    });
     setGoals(prevGoals => updateGoalList(prevGoals));
     setCompletedGoals(prevCompleted => updateGoalList(prevCompleted));
   };
@@ -569,7 +584,17 @@ export default function Home() {
         <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
           <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
           <CardContent className="pt-2">
-            <GoalList goals={goals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'today')} onEditGoal={(id, text, time) => editGoal(id, text, time, 'today')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="today" />
+            <GoalList 
+              goals={goals} 
+              onToggleGoal={toggleGoal} 
+              onDeleteGoal={(id) => deleteGoal(id, 'today')} 
+              onEditGoal={(id, text, time) => editGoal(id, text, time, 'today')} 
+              onAddSubtask={addSubtask} 
+              onToggleSubtask={toggleSubtask} 
+              onDeleteSubtask={deleteSubtask} 
+              onEditSubtask={editSubtask} 
+              listType="today" 
+            />
             {goals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No active quests. Embark on a new challenge!</p> )}
           </CardContent>
         </Card>
@@ -577,7 +602,17 @@ export default function Home() {
         <Card className="shadow-xl border-l-4 border-success transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
           <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><CheckCircle className="h-6 w-6 text-success" /> Completed Quests</CardTitle></CardHeader>
           <CardContent className="pt-2">
-            <GoalList goals={completedGoals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'completed')} onEditGoal={(id, text, time) => editGoal(id, text, time, 'completed')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="completed" />
+            <GoalList 
+              goals={completedGoals} 
+              onToggleGoal={toggleGoal} 
+              onDeleteGoal={(id) => deleteGoal(id, 'completed')} 
+              onEditGoal={(id, text, time) => editGoal(id, text, time, 'completed')} 
+              onAddSubtask={addSubtask} 
+              onToggleSubtask={toggleSubtask} 
+              onDeleteSubtask={deleteSubtask} 
+              onEditSubtask={editSubtask} 
+              listType="completed" 
+            />
             {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
           </CardContent>
         </Card>
@@ -595,4 +630,3 @@ export default function Home() {
     </div>
   );
 }
-

@@ -10,10 +10,10 @@ interface GoalListProps {
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id: string) => void;
   onEditGoal: (id: string, newText: string, newApproxTimeMinutes?: number) => void;
-  onAddSubtask: (goalId: string, text: string) => void;
+  onAddSubtask: (goalId: string, text: string, approximateTimeMinutes?: number) => void; // Updated signature
   onToggleSubtask: (goalId: string, subtaskId: string) => void;
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
-  onEditSubtask: (goalId: string, subtaskId: string, newText: string) => void;
+  onEditSubtask: (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => void; // Updated signature
   listType: 'today' | 'completed';
 }
 
@@ -37,14 +37,13 @@ export function GoalList({
           onToggleGoal={onToggleGoal}
           onDeleteGoal={onDeleteGoal}
           onEditGoal={onEditGoal}
-          onAddSubtask={onAddSubtask}
+          onAddSubtask={onAddSubtask} // Pass updated prop
           onToggleSubtask={onToggleSubtask}
           onDeleteSubtask={onDeleteSubtask}
-          onEditSubtask={onEditSubtask}
+          onEditSubtask={onEditSubtask} // Pass updated prop
           listType={listType}
         />
       ))}
     </ul>
   );
 }
-
