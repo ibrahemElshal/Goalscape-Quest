@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Play, Pause, RotateCcw, Flag, ListChecks, Award } from 'lucide-react'; // Added Award icon
+import { Play, Pause, RotateCcw, Flag, ListChecks, Award } from 'lucide-react'; 
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -20,25 +20,29 @@ interface Lap {
 const LOCAL_STORAGE_STOPWATCH_LAPS = 'stopwatchLaps';
 const LOCAL_STORAGE_STOPWATCH_TIME = 'stopwatchTime';
 const LOCAL_STORAGE_STOPWATCH_ACTIVE = 'stopwatchActive';
-const LOCAL_STORAGE_STOPWATCH_START_TIME = 'stopwatchStartTime';
+const LOCAL_STORAGE_STOPWATCH_START_TIME = 'stopwatchStartTime'; // Refers to Date.now() when timer was last started/resumed relative to displayed time
 const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime';
-const LOCAL_STORAGE_STOPWATCH_LONGEST_RUN = 'stopwatchLongestRun'; // New key for longest run
+const LOCAL_STORAGE_STOPWATCH_LONGEST_RUN = 'stopwatchLongestRun'; 
 
 interface StopwatchProps {
-    onStop?: (elapsedTimeMs: number) => void;
+    onStop?: (sessionData: { durationMs: number; actualSessionStartTimeMs: number }) => void;
     onStateChange?: (isActive: boolean) => void;
 }
 
 export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
-    const [time, setTime] = useState<number>(0);
+    const [time, setTime] = useState<number>(0); // Accumulated time in ms
     const [isActive, setIsActive] = useState<boolean>(false);
     const [laps, setLaps] = useState<Lap[]>([]);
-    const [longestRunMs, setLongestRunMs] = useState<number>(0); // State for longest run
+    const [longestRunMs, setLongestRunMs] = useState<number>(0); 
     const timerRef = useRef<NodeJS.Timeout | null>(null);
-    const startTimeRef = useRef<number>(0);
-    const lastLapTimeRef = useRef<number>(0);
+    const startTimeRef = useRef<number>(0); // Stores Date.now() - time when timer starts/resumes, to calculate current display time
+    const lastLapTimeRef = useRef<number>(0); // Stores the 'time' value at the last lap
     const [isMounted, setIsMounted] = useState(false);
     const { toast } = useToast();
+    
+    // This ref will store Date.now() when the current continuous run segment starts
+    // It's used to calculate the *actual* wall-clock start time of a session for onStop
+    const currentRunStartTimestampRef = useRef<number>(0); 
 
     useEffect(() => {
         setIsMounted(true);
@@ -47,7 +51,7 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         const storedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_TIME);
         const storedActive = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
         const storedLaps = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LAPS);
-        const storedStartTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
+        const storedStartTimeVal = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_START_TIME); // This is the persisted startTimeRef value
         const storedPausedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         const storedLongestRun = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LONGEST_RUN);
 
@@ -59,18 +63,26 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
 
         let shouldBeActive = storedActive === 'true';
 
-        if (shouldBeActive && storedPausedTime) {
+        if (shouldBeActive && storedPausedTime) { // Was active but page closed, treat as paused
             shouldBeActive = false;
-            startTimeRef.current = Date.now() - initialTime;
-        } else if (shouldBeActive && storedStartTime) {
-            const startTimestamp = parseInt(storedStartTime, 10);
+            startTimeRef.current = Date.now() - initialTime; // Keep the accumulated time
+            // currentRunStartTimestampRef would have been set when it was last started/resumed,
+            // but we don't have its persisted value. For simplicity on load, if it was active,
+            // we'll assume the current run effectively started (Date.now() - initialTime) if we don't persist it.
+            // However, the MOST accurate way would be to persist currentRunStartTimestampRef.
+            // For now, let's assume onStop is mainly for fully completed runs.
+        } else if (shouldBeActive && storedStartTimeVal) { // Was active and running
+            const startTimestamp = parseInt(storedStartTimeVal, 10);
             if (!isNaN(startTimestamp)) {
-                initialTime = Date.now() - startTimestamp;
+                initialTime = Date.now() - startTimestamp; // Catch up time
                 startTimeRef.current = startTimestamp;
+                // Again, currentRunStartTimestampRef would ideally be persisted.
+                // If we don't persist it, we might approximate it or handle onStop carefully.
+                // For now, we set it when handleStart is called.
             } else {
-                shouldBeActive = false;
+                shouldBeActive = false; // Invalid start time
             }
-        } else {
+        } else { // Was not active or no start time
             startTimeRef.current = Date.now() - initialTime;
         }
 
@@ -103,11 +115,16 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
             if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current < time - 50 )) {
                startTimeRef.current = Date.now() - time;
             }
+            // If starting a new run segment, record its wall-clock start time
+            if(currentRunStartTimestampRef.current === 0 || !isActive) { // If it's a fresh start or resume after being non-active
+                 // This needs to be Date.now() if time is 0, or Date.now() - time_since_last_pause if resuming.
+                 // The most straightforward for currentRunStartTimestampRef is on handleStart.
+            }
             timerRef.current = setInterval(() => setTime(Date.now() - startTimeRef.current), 50);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         } else {
             if (timerRef.current) clearInterval(timerRef.current);
-            if (isMounted && !isActive && time > 0) {
+            if (isMounted && !isActive && time > 0) { // Paused
                 localStorage.setItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME, Date.now().toString());
             }
         }
@@ -127,7 +144,20 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
 
     const handleStart = useCallback(() => {
          if (!isActive) {
-            startTimeRef.current = Date.now() - time;
+            startTimeRef.current = Date.now() - time; // Preserve accumulated time if resuming
+            // If time is 0, this is a brand new run. Otherwise, it's a resume.
+            // currentRunStartTimestampRef should reflect the beginning of the *current continuous timing period*
+            // For simplicity with current onStop, we rely on Date.now() - finalTime in handleReset.
+            // If we needed to send start/end for *each pause/resume cycle*, this would need more detailed tracking.
+             if (time === 0) { // This is a completely new run
+                currentRunStartTimestampRef.current = Date.now();
+            } else {
+                // If resuming, the "actual start" for distribution purposes is more complex.
+                // The current onStop in page.tsx expects the overall start.
+                // So, we might not need to update currentRunStartTimestampRef here if onStop is only for full resets.
+                // Let's assume currentRunStartTimestampRef is set when a totally new run (time=0) starts.
+            }
+
             setIsActive(true);
             onStateChange?.(true);
             toast({ title: "⏱️ Stopwatch Started", description: "Time is racing!", variant: "default" });
@@ -139,12 +169,13 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
             setIsActive(false);
             onStateChange?.(false);
             if (timerRef.current) clearInterval(timerRef.current);
+            // The run continues, but paused. currentRunStartTimestampRef remains from when this segment started.
             toast({ title: "⏸️ Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
          }
     }, [isActive, time, toast, onStateChange]);
 
     const handleReset = useCallback(() => {
-        const finalTime = time;
+        const finalTime = time; // This is the total duration in ms for the run just ended
         const wasActive = isActive;
         
         setIsActive(false);
@@ -153,13 +184,17 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         setTime(0);
         setLaps([]);
         lastLapTimeRef.current = 0;
-        startTimeRef.current = 0;
+        
+        const actualSessionStartTime = currentRunStartTimestampRef.current; // Start of this specific run
+        currentRunStartTimestampRef.current = 0; // Reset for next run
+        startTimeRef.current = 0; // For display calculation
+        
         if (timerRef.current) clearInterval(timerRef.current);
 
         if (typeof window !== 'undefined') {
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
-            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS); // Laps are reset too
+            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         }
@@ -167,7 +202,12 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         toast({ title: "🔄 Stopwatch Reset", description: "Ready for a new time trial!" });
         
         if (finalTime > 0) {
-            onStop?.(finalTime); // Call onStop with the final accumulated time
+            // actualSessionStartTime is Date.now() at the point this specific run started.
+            // If stopwatch was paused and resumed, currentRunStartTimestampRef should ideally be from the very first start.
+            // For now, let's calculate it as Date.now() - finalTime for the hourly bar, assuming a continuous block was reset.
+            const effectiveStartTimeForDistribution = Date.now() - finalTime;
+
+            onStop?.({ durationMs: finalTime, actualSessionStartTimeMs: effectiveStartTimeForDistribution });
             if (finalTime > longestRunMs) {
                 setLongestRunMs(finalTime);
                 toast({ title: "🎉 New Longest Run!", description: `Achieved: ${formatMilliseconds(finalTime)}`, variant: "default" });

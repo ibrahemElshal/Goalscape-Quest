@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -25,16 +25,19 @@ import { AchievementTracker } from '@/components/achievement-tracker';
 import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
 import { WakeUpTimer } from '@/components/wake-up-timer';
+import { HourlyActivityBar } from '@/components/hourly-activity-bar'; // Added import
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
-const LOCAL_STORAGE_LAST_VISIT = 'lastVisitDate';
+const LOCAL_STORAGE_LAST_VISIT = 'lastVisitDate'; // For goals reset
 const LOCAL_STORAGE_QUOTE = 'dailyQuote';
 const LOCAL_STORAGE_QUOTE_DATE = 'quoteDate';
 const LOCAL_STORAGE_TOTAL_STUDY_TIME = 'totalStudyTimeMs';
 const LOCAL_STORAGE_EARNED_BADGES = 'earnedBadges';
 const LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME = 'dailyGoalStudyTime';
 const LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY = 'achievedStudyTimeTodayMs';
+const LOCAL_STORAGE_HOURLY_STUDY_DATA = 'goalscapeHourlyStudyData';
+const LOCAL_STORAGE_HOURLY_STUDY_DATE = 'goalscapeHourlyStudyDate';
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
 
@@ -62,7 +65,10 @@ export default function Home() {
   const [isStopwatchActive, setIsStopwatchActive] = useState<boolean>(false);
   const isStudyActive = isTimerActive || isStopwatchActive;
 
-  // Moved updateProgress definition earlier
+  const [studyMinutesPerHour, setStudyMinutesPerHour] = useState<number[]>(new Array(24).fill(0));
+  const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null);
+
+
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
     let totalItems = 0; let completedItems = 0;
     [...currentGoals, ...currentCompletedGoals].forEach(goal => {
@@ -77,29 +83,61 @@ export default function Home() {
 
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
+    
+    const today = new Date().toDateString();
+
+    // Load Goals
     const storedGoals = localStorage.getItem(LOCAL_STORAGE_GOALS);
     const storedCompletedGoals = localStorage.getItem(LOCAL_STORAGE_COMPLETED_GOALS);
     let loadedGoals: Goal[] = []; let loadedCompletedGoals: Goal[] = [];
     try { if (storedGoals) loadedGoals = JSON.parse(storedGoals); if (storedCompletedGoals) loadedCompletedGoals = JSON.parse(storedCompletedGoals); } catch (error) { console.error("Error parsing goals:", error); }
     setGoals(loadedGoals); setCompletedGoals(loadedCompletedGoals); updateProgress(loadedGoals, loadedCompletedGoals);
+    
+    // Daily Reset Dialog for Goals & Achieved Time
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
-    const today = new Date().toDateString();
-    if (storedLastVisit && storedLastVisit !== today) { setShowResetDialog(true); setAchievedStudyTimeTodayMs(0); localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); }
-    else if (!storedLastVisit) { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); }
+    if (storedLastVisit && storedLastVisit !== today) { 
+        setShowResetDialog(true); 
+        setAchievedStudyTimeTodayMs(0); localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); 
+    } else if (!storedLastVisit) { 
+        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); 
+    }
+    const storedAchievedStudyTimeToday = localStorage.getItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY);
+     if (storedAchievedStudyTimeToday) {
+        const parsedAchievedTime = parseInt(storedAchievedStudyTimeToday, 10);
+        if (storedLastVisit === today) { setAchievedStudyTimeTodayMs(parsedAchievedTime); } else {setAchievedStudyTimeTodayMs(0);} // Reset if new day but dialog not handled yet
+    }
+
+
+    // Load Hourly Study Data & Handle Daily Reset for it
+    const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
+    let loadedStudyMinutesPerHour = new Array(24).fill(0);
+    if (storedHourlyDate === today) {
+        const storedHourlyData = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATA);
+        if (storedHourlyData) { try { loadedStudyMinutesPerHour = JSON.parse(storedHourlyData); } catch (e) { console.error("Error parsing hourly data", e); } }
+    } else {
+        // If different day, reset hourly data and update stored date
+        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(loadedStudyMinutesPerHour));
+        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
+    }
+    setStudyMinutesPerHour(loadedStudyMinutesPerHour);
+    setLastHourlyDataResetDate(today); // Track that we've processed hourly data for today
+
+
+    // Load Quote
     const storedQuote = localStorage.getItem(LOCAL_STORAGE_QUOTE); const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
     let parsedQuote: Quote | null = null; try { if (storedQuote && storedQuoteDate === today) parsedQuote = JSON.parse(storedQuote); } catch (error) { console.error("Error parsing quote:", error); }
     if (parsedQuote) { setMotivationalQuote(parsedQuote); setIsLoadingQuote(false); } else { fetchQuote(); }
+    
+    // Load Gamification Data
     const storedTotalTime = localStorage.getItem(LOCAL_STORAGE_TOTAL_STUDY_TIME); const storedBadges = localStorage.getItem(LOCAL_STORAGE_EARNED_BADGES);
     let loadedTotalTime = 0; let loadedBadges: EarnedBadge[] = [];
     try { if (storedTotalTime) loadedTotalTime = parseInt(storedTotalTime, 10); if (storedBadges) loadedBadges = JSON.parse(storedBadges); } catch(error) { console.error("Error parsing gamification data:", error); }
     setTotalStudyTimeMs(loadedTotalTime || 0); setEarnedBadges(loadedBadges);
+    
+    // Load Daily Goal Time
     const storedDailyGoalStudyTime = localStorage.getItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME);
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
-    const storedAchievedStudyTimeToday = localStorage.getItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY);
-     if (storedAchievedStudyTimeToday) {
-        const parsedAchievedTime = parseInt(storedAchievedStudyTimeToday, 10);
-        if (storedLastVisit === today) { setAchievedStudyTimeTodayMs(parsedAchievedTime); }
-    }
+    
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMounted]); // updateProgress is not a direct dependency of this initial load effect
@@ -110,6 +148,8 @@ export default function Home() {
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_EARNED_BADGES, JSON.stringify(earnedBadges)); } catch (error) { console.error("Error saving badges:", error); } }, [earnedBadges, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString()); }, [dailyGoalStudyTime, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, achievedStudyTimeTodayMs.toString()); }, [achievedStudyTimeTodayMs, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined' || !lastHourlyDataResetDate) return; localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(studyMinutesPerHour)); localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, lastHourlyDataResetDate); }, [studyMinutesPerHour, lastHourlyDataResetDate, isMounted]);
+
 
   const fetchQuote = useCallback(async () => {
     setIsLoadingQuote(true);
@@ -174,16 +214,39 @@ export default function Home() {
     setGoals(prevGoals => updateGoalList(prevGoals)); setCompletedGoals(prevCompleted => updateGoalList(prevCompleted));
   };
 
+  const resetAllDailyData = () => {
+    const today = new Date().toDateString();
+    setAchievedStudyTimeTodayMs(0);
+    localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
+    setStudyMinutesPerHour(new Array(24).fill(0));
+    localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(new Array(24).fill(0)));
+    localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
+    setLastHourlyDataResetDate(today); // Ensure this is set for the new day
+    localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); // For goals
+  };
+
   const handleReviewGoals = () => {
     const goalsToReview = completedGoals.map(g => ({ ...g, completed: false, subtasks: g.subtasks?.map(st => ({ ...st, completed: false })) }));
     setGoals(prev => [...goalsToReview, ...prev]); setCompletedGoals([]); setShowResetDialog(false);
-    if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString()); setAchievedStudyTimeTodayMs(0); localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); }
+    resetAllDailyData();
   };
   const handleClearGoals = () => {
     setCompletedGoals([]); setShowResetDialog(false);
-     if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString()); setAchievedStudyTimeTodayMs(0); localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); }
+    resetAllDailyData();
   };
-   const handleKeepGoals = () => { setShowResetDialog(false); if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString()); } };
+   const handleKeepGoals = () => { 
+    setShowResetDialog(false); 
+    // Don't reset achievedStudyTimeTodayMs or hourly data if keeping goals.
+    // Just update the last visit date for goals.
+    if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString()); }
+    // Ensure hourly data date is also updated if it was from a previous day, but keep its data
+    const today = new Date().toDateString();
+    const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
+    if (storedHourlyDate !== today) {
+        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
+        setLastHourlyDataResetDate(today);
+    }
+ };
 
 
   const checkAndAwardTotalTimeTitle = useCallback((newTotalTimeMs: number) => {
@@ -202,11 +265,22 @@ export default function Home() {
 
   const handleTimerTick = useCallback((tickMs: number) => {
     if (!isMounted || tickMs <= 0) return;
+    
+    const now = Date.now();
+    const currentHour = new Date(now).getHours();
+    const minutesThisTick = tickMs / (60 * 1000);
+
     setAchievedStudyTimeTodayMs(prev => prev + tickMs);
     setTotalStudyTimeMs(prevTotalTime => {
         const newTotalTime = prevTotalTime + tickMs;
-        checkAndAwardTotalTimeTitle(newTotalTime); // Check for rank up on new total time
+        checkAndAwardTotalTimeTitle(newTotalTime);
         return newTotalTime;
+    });
+
+    setStudyMinutesPerHour(prevHourlyData => {
+        const newHourlyData = [...prevHourlyData];
+        newHourlyData[currentHour] = Math.min(60, (newHourlyData[currentHour] || 0) + minutesThisTick);
+        return newHourlyData;
     });
   }, [isMounted, checkAndAwardTotalTimeTitle]);
 
@@ -214,12 +288,10 @@ export default function Home() {
   const handleSessionGamification = useCallback((sessionDurationMs: number, sourceType: 'timer' | 'stopwatch') => {
     if (!isMounted || sessionDurationMs <= 0) return;
 
-    // Handle Session Title
     const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
-    setCurrentSessionTitle(sessionTitle); // This will show current session peak, resets on next active session
+    setCurrentSessionTitle(sessionTitle); 
     if (sessionTitle) {
       const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
-      // Avoid rapid duplicate toasts if multiple events fire closely
       if (!earnedBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000) && b.sessionDurationMs === sessionDurationMs)) {
         const newBadge: EarnedBadge = { id: badgeId, title: sessionTitle.title, icon: sessionTitle.icon, type: 'session', timestamp: Date.now(), sessionDurationMs: sessionDurationMs };
         setEarnedBadges(prev => [newBadge, ...prev]);
@@ -229,9 +301,12 @@ export default function Home() {
   }, [isMounted, earnedBadges, toast]);
 
 
-  const handleStopwatchCompletion = useCallback((durationMs: number) => {
-    if (!isMounted || durationMs <= 0) return;
-    // Block update for stopwatch
+  const handleStopwatchCompletion = useCallback((sessionData: { durationMs: number; actualSessionStartTimeMs: number}) => {
+    if (!isMounted || sessionData.durationMs <= 0) return;
+
+    const { durationMs, actualSessionStartTimeMs } = sessionData;
+    const endTimeMs = actualSessionStartTimeMs + durationMs;
+    
     setAchievedStudyTimeTodayMs(prev => prev + durationMs);
     setTotalStudyTimeMs(prevTotalTime => {
         const newTotalTime = prevTotalTime + durationMs;
@@ -239,6 +314,28 @@ export default function Home() {
         return newTotalTime;
     });
     handleSessionGamification(durationMs, 'stopwatch');
+
+    setStudyMinutesPerHour(prevHourlyData => {
+        const newHourlyData = [...prevHourlyData];
+        let currentTimePointer = actualSessionStartTimeMs;
+
+        while (currentTimePointer < endTimeMs) {
+            const currentHourDate = new Date(currentTimePointer);
+            const hour = currentHourDate.getHours();
+            
+            const endOfThisHour = new Date(currentHourDate);
+            endOfThisHour.setHours(hour + 1, 0, 0, 0);
+
+            const msInThisHourSegment = Math.min(endTimeMs, endOfThisHour.getTime()) - currentTimePointer;
+            const minutesInThisHourSegment = msInThisHourSegment / (60 * 1000);
+
+            newHourlyData[hour] = Math.min(60, (newHourlyData[hour] || 0) + minutesInThisHourSegment);
+            
+            currentTimePointer += msInThisHourSegment;
+            if (msInThisHourSegment <= 0) break; 
+        }
+        return newHourlyData;
+    });
   }, [isMounted, checkAndAwardTotalTimeTitle, handleSessionGamification]);
 
 
@@ -252,7 +349,7 @@ export default function Home() {
   }, [toast]);
 
   const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />; // Placeholder for SSR
+    if (!isMounted) return <div className="h-5 w-5" />; 
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
@@ -297,7 +394,7 @@ export default function Home() {
           </Card>
           <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
               <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
-              <CardContent><Stopwatch onStop={handleStopwatchCompletion} onStateChange={handleStopwatchStateChange} /></CardContent>
+              <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
             </Card>
         </div>
 
@@ -328,6 +425,9 @@ export default function Home() {
             <p className="text-sm text-muted-foreground text-center font-medium">Achieved Today: <span className="font-bold text-foreground">{formatMilliseconds(achievedStudyTimeTodayMs, true)}</span> / <span className="font-bold text-foreground">{formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}</span></p>
           </CardContent>
         </Card>
+
+        <HourlyActivityBar studyMinutesPerHour={studyMinutesPerHour} />
+
 
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
         <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
