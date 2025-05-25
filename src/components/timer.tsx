@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, AlertCircle, RefreshCcw, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, RadioTower } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, AlertCircle, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, RadioTower } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -64,9 +64,11 @@ const GUILT_QUESTIONS = [
   { id: 'q5', text: "If someone I admire saw me giving up now, how would I explain it to them?", icon: <Eye className="h-7 w-7 text-warning animate-pulse-glow" /> },
 ];
 
+const GUILT_QUESTION_COOLDOWN_SECONDS = 10;
+
 interface TimerProps {
-  onTick?: (elapsedMsThisTick: number) => void; // New prop for live tick updates
-  onSessionEnd?: (sessionDurationMs: number) => void; // Renamed from onTimerComplete, for end-of-session gamification
+  onTick?: (elapsedMsThisTick: number) => void;
+  onSessionEnd?: (sessionDurationMs: number) => void;
   onStateChange?: (isActive: boolean) => void;
 }
 
@@ -87,6 +89,9 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
   const [instantFocusModeEnabled, setInstantFocusModeEnabled] = useState<boolean>(false);
   const [showGuiltDialog, setShowGuiltDialog] = useState<boolean>(false);
   const [currentGuiltQuestionIndex, setCurrentGuiltQuestionIndex] = useState<number>(0);
+  const [isGuiltActionDisabled, setIsGuiltActionDisabled] = useState<boolean>(false);
+  const [guiltActionCountdown, setGuiltActionCountdown] = useState<number>(GUILT_QUESTION_COOLDOWN_SECONDS);
+  const guiltCountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const [pauseStartTime, setPauseStartTime] = useState<number | null>(null);
   const [displayPauseDurationMs, setDisplayPauseDurationMs] = useState<number>(0);
@@ -96,6 +101,7 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
 
   useEffect(() => {
     setIsMounted(true);
+    // Audio initialization and localStorage loading logic...
     if (typeof window !== 'undefined') {
         const storedCount = localStorage.getItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
         if (storedCount) setSessionCount(parseInt(storedCount, 10));
@@ -119,22 +125,15 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
 
             if (loadedState.isActive && loadedState.startTime) {
                 const elapsedSinceStart = now - loadedState.startTime;
-                // Time elapsed since the timer was *supposed* to start, based on stored remaining time
                 const intendedFullDurationMs = loadedState.initialMinutes * 60 * 1000;
                 const intendedElapsedTimeMs = intendedFullDurationMs - (loadedState.secondsRemaining * 1000);
                 const currentElapsedTimeMs = intendedElapsedTimeMs + elapsedSinceStart;
-
                 const remainingMsAfterCatchUp = Math.max(0, intendedFullDurationMs - currentElapsedTimeMs);
                 calculatedSecondsRemaining = Math.floor(remainingMsAfterCatchUp / 1000);
-                
                 shouldStartActive = calculatedSecondsRemaining > 0;
-
-                // Catch up on ticks if it was running
                 if (shouldStartActive) {
                     const ticksToCatchUp = Math.floor(elapsedSinceStart / 1000);
-                    for (let i = 0; i < ticksToCatchUp; i++) {
-                        onTick?.(1000);
-                    }
+                    for (let i = 0; i < ticksToCatchUp; i++) { onTick?.(1000); }
                 }
                 onStateChange?.(shouldStartActive);
                 loadedPauseStartTime = null;
@@ -155,19 +154,16 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
          if (initialTotalSeconds > 0) {
              const elapsedSeconds = initialTotalSeconds - calculatedSecondsRemaining;
              setProgress(Math.max(0, Math.min(100, (elapsedSeconds / initialTotalSeconds) * 100)));
-         } else {
-             setProgress(0);
-         }
+         } else { setProgress(0); }
     }
     try {
         audioRef.current = new Audio('/sounds/victory.mp3');
         audioRef.current.preload = 'auto';
-    } catch (error) {
-         console.error("Failed to initialize Audio:", error);
-    }
+    } catch (error) { console.error("Failed to initialize Audio:", error); }
      return () => {
         if (timerRef.current) clearInterval(timerRef.current);
         if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+        if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
      };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -185,8 +181,7 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
      localStorage.setItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY, String(instantFocusModeEnabled));
   }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, instantFocusModeEnabled, pauseStartTime]);
 
-  useEffect(() => {
-    if (isMounted) { onStateChange?.(isActive); }
+  useEffect(() => { if (isMounted) { onStateChange?.(isActive); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, isMounted]);
 
@@ -197,28 +192,23 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
     setIsActive(false);
     setPauseStartTime(null);
     setDisplayPauseDurationMs(0);
-
     if (logCompletion && initialMinutes > 0 && secondsRemaining <= 0) {
-        onSessionEnd?.(initialMinutes * 60 * 1000); // Call onSessionEnd for gamification
+        onSessionEnd?.(initialMinutes * 60 * 1000);
         setSessionCount((prevCount) => prevCount + 1);
        if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
-       toast({
-        title: "✨ Focus Zone Complete! ✨",
-        description: (<span className="flex items-center gap-1">Quest accomplished! <BadgePercent className="inline-block h-4 w-4 text-accent" /> +1 Focus Point.</span>),
-        variant: "default",
-      });
+       toast({ title: "✨ Focus Zone Complete! ✨", description: (<span className="flex items-center gap-1">Quest accomplished! <BadgePercent className="inline-block h-4 w-4 text-accent" /> +1 Focus Point.</span>), variant: "default" });
     }
     setSecondsRemaining(initialMinutes * 60);
     setProgress(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange]); // Added onSessionEnd
+  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange]);
 
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
     if (isActive && secondsRemaining > 0) {
       timerRef.current = setInterval(() => {
-        onTick?.(1000); // Call onTick every second
+        onTick?.(1000);
         setSecondsRemaining((prev) => {
             const newSeconds = prev - 1;
             if (newSeconds <= 0) {
@@ -229,11 +219,9 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
             return newSeconds;
         });
       }, 1000);
-    } else {
-       if (timerRef.current) clearInterval(timerRef.current);
-    }
+    } else { if (timerRef.current) clearInterval(timerRef.current); }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [isActive, isMounted, resetTimerLogic, onTick]); // Added onTick, secondsRemaining removed
+  }, [isActive, isMounted, resetTimerLogic, onTick]);
 
    useEffect(() => {
      if (!isMounted) return;
@@ -253,22 +241,44 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
     } else { setProgress(0); }
   }, [secondsRemaining, totalSeconds]);
 
+  const startGuiltQuestionCooldown = useCallback(() => {
+    setIsGuiltActionDisabled(true);
+    setGuiltActionCountdown(GUILT_QUESTION_COOLDOWN_SECONDS);
+    if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
+    guiltCountdownIntervalRef.current = setInterval(() => {
+      setGuiltActionCountdown(prevCountdown => {
+        if (prevCountdown <= 1) {
+          clearInterval(guiltCountdownIntervalRef.current!);
+          setIsGuiltActionDisabled(false);
+          return 0;
+        }
+        return prevCountdown - 1;
+      });
+    }, 1000);
+  }, []);
+
+  useEffect(() => {
+    if (showGuiltDialog && isMounted) {
+        startGuiltQuestionCooldown();
+    } else {
+        if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
+        setIsGuiltActionDisabled(false); // Ensure it's reset if dialog closes
+    }
+    return () => { if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current); }
+  }, [showGuiltDialog, currentGuiltQuestionIndex, isMounted, startGuiltQuestionCooldown]);
+
+
   const handleToggleTimerClick = () => {
     if (initialMinutes <= 0 && !isActive) return;
     if (isActive) {
-        if (instantFocusModeEnabled) { setCurrentGuiltQuestionIndex(0); setShowGuiltDialog(true); }
+        if (instantFocusModeEnabled) { setCurrentGuiltQuestionIndex(0); setShowGuiltDialog(true); } // This will trigger the useEffect for cooldown
         else { setShowPauseDialog(true); }
     } else {
         if (secondsRemaining <= 0) {
              resetTimerLogic(false, false);
-             setTimeout(() => {
-                 setIsActive(true); // onStateChange is called by useEffect on isActive
-                 toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" });
-             }, 50);
+             setTimeout(() => { setIsActive(true); toast({ title: "⚡ Focus Zone Activated! ⚡", description: `Commencing ${initialMinutes}-minute quest. Good luck!`, variant: "default" }); }, 50);
         } else {
-             setIsActive(true); // onStateChange is called by useEffect on isActive
-             setPauseStartTime(null);
-             setDisplayPauseDurationMs(0);
+             setIsActive(true); setPauseStartTime(null); setDisplayPauseDurationMs(0);
              toast({ title: "▶️ Focus Resumed!", description: `Continuing quest. ${formatTime(secondsRemaining)} left.`, variant: "default" });
         }
     }
@@ -278,14 +288,10 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
       const now = Date.now();
       const newPause: PauseEntry = { timestamp: new Date(now).toISOString(), reason: pauseReason.trim() || "Taking a short break" };
       setPauseHistory(prev => [newPause, ...prev]);
-      setIsActive(false);
-      setPauseStartTime(now);
-      setDisplayPauseDurationMs(0);
-      setPauseReason('');
-      setShowPauseDialog(false);
+      setIsActive(false); setPauseStartTime(now); setDisplayPauseDurationMs(0);
+      setPauseReason(''); setShowPauseDialog(false);
       toast({ title: "⏸️ Focus Paused", description: `Reason: ${newPause.reason}`, variant: "destructive" });
   };
-
   const cancelPause = () => { setPauseReason(''); setShowPauseDialog(false); };
 
   const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -294,18 +300,28 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
       setInitialMinutes(newMinutes);
        if (!isActive) { setSecondsRemaining(newMinutes * 60); setProgress(0); }
     } else if (event.target.value === '' || newMinutes < 1) {
-        setInitialMinutes(1);
-        if (!isActive) { setSecondsRemaining(60); setProgress(0); }
+        setInitialMinutes(1); if (!isActive) { setSecondsRemaining(60); setProgress(0); }
     }
   };
 
    const resetSessionCount = () => { setSessionCount(0); toast({ title: "🔄 Focus Point count reset!" }); };
    const clearPauseHistory = () => { setPauseHistory([]); toast({ title: "🧹 Pause history log cleared." }); };
 
-  const handleCancelGuiltPause = () => { setShowGuiltDialog(false); setCurrentGuiltQuestionIndex(0); toast({ title: "🛡️ Focus Defended!", description: "Quest continued. Excellent choice!", variant: "default"}); };
+  const handleCancelGuiltPause = () => { setShowGuiltDialog(false); setCurrentGuiltQuestionIndex(0); if(guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current); setIsGuiltActionDisabled(false); toast({ title: "🛡️ Focus Defended!", description: "Quest continued. Excellent choice!", variant: "default"}); };
+  
   const handleConfirmGuiltPause = () => {
-    if (currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1) { setCurrentGuiltQuestionIndex(prev => prev + 1); }
-    else { setShowGuiltDialog(false); setCurrentGuiltQuestionIndex(0); setShowPauseDialog(true); }
+    if (isGuiltActionDisabled) return; // Do nothing if button is on cooldown
+
+    if (currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1) {
+        setCurrentGuiltQuestionIndex(prev => prev + 1);
+        // Cooldown for the new question will be started by the useEffect watching currentGuiltQuestionIndex & showGuiltDialog
+    } else {
+        setShowGuiltDialog(false);
+        setCurrentGuiltQuestionIndex(0);
+        if(guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
+        setIsGuiltActionDisabled(false); // Ensure it's reset
+        setShowPauseDialog(true); 
+    }
   };
 
   const progressBarColor = interpolateColor(progress / 100);
@@ -319,12 +335,8 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
           <Progress
             value={progress}
             className="h-6 w-full bg-muted/80 rounded-full overflow-hidden border-2 border-primary/30 shadow-lg"
-            indicatorClassName="transition-all duration-1000 ease-linear rounded-full" // Ensure this class allows color override
-            indicatorStyle={{
-                backgroundColor: progressBarColor, // This will be dynamically set
-                boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset`, // Glow effect
-                transform: `translateX(-${100 - (progress || 0)}%)` // Right-to-left fill
-            }}
+            indicatorClassName="transition-all duration-1000 ease-linear rounded-full"
+            indicatorStyle={{ backgroundColor: progressBarColor, boxShadow: `0 0 12px ${progressBarColor}, 0 0 20px ${progressBarColor} inset`, transform: `translateX(-${100 - (progress || 0)}%)` }}
            />
        </div>
       <div className="flex space-x-3 md:space-x-4 items-center">
@@ -332,12 +344,8 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
             onClick={handleToggleTimerClick}
             variant={isActive ? "destructive" : "default"}
             size="lg"
-            className={cn(
-                "rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 text-primary-foreground",
-                !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]",
-                isActive && "bg-destructive hover:bg-destructive/90"
-            )}
-            disabled={initialMinutes <= 0 && !isActive}>
+            className={cn( "rounded-full shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-200 w-36 py-3 text-primary-foreground", !isActive && "bg-gradient-to-br from-primary to-[hsl(var(--primary)_/_0.85)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.75)]", isActive && "bg-destructive hover:bg-destructive/90" )}
+            disabled={(initialMinutes <= 0 && !isActive) || (showGuiltDialog && isGuiltActionDisabled)}>
            {isActive ? <Pause className="h-6 w-6 mr-2" /> : <Zap className="h-6 w-6 mr-2 animate-pulse-glow" />}
            <span className="font-bold text-base">{isActive ? 'Pause' : 'Start'}</span>
         </Button>
@@ -382,7 +390,6 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
                               <p className="text-muted-foreground italic">"{entry.reason}"</p>
                           </div>
                       ))}
-                      {pauseHistory.length === 0 && <p className="text-center italic text-muted-foreground py-4">No pauses recorded yet.</p>}
                   </ScrollArea>
                 )}
             </div>
@@ -391,17 +398,14 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
       </div>
       <div className="w-full flex justify-center px-2">
         <Button
-          onClick={() => {
-            const newModeState = !instantFocusModeEnabled;
-            setInstantFocusModeEnabled(newModeState);
-            toast({ title: `Instant Focus Mode ${newModeState ? 'Activated' : 'Deactivated'}!`, description: newModeState ? 'Pausing will now require challenge questions.' : 'Pausing is now less restrictive.', variant: "default", });
-          }}
+          onClick={() => { const newModeState = !instantFocusModeEnabled; setInstantFocusModeEnabled(newModeState); toast({ title: `Instant Focus Mode ${newModeState ? 'Activated' : 'Deactivated'}!`, description: newModeState ? 'Pausing will now require challenge questions.' : 'Pausing is now less restrictive.', variant: "default", }); }}
           variant={instantFocusModeEnabled ? 'destructive' : 'outline'}
           className="w-full max-w-sm py-2.5 shadow-md hover:opacity-90 transition-opacity text-sm font-semibold" aria-pressed={instantFocusModeEnabled} >
           {instantFocusModeEnabled ? <ShieldAlert className="h-5 w-5 mr-2" /> : <RadioTower className="h-5 w-5 mr-2" />} Instant Focus: {instantFocusModeEnabled ? 'ON' : 'OFF'}
         </Button>
       </div>
       {!isActive && pauseStartTime !== null && secondsRemaining > 0 && ( <div className="text-center text-sm font-medium text-destructive animate-pulse mt-3"> Paused for: {formatMilliseconds(displayPauseDurationMs, true)} </div> )}
+       
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
         <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
           <AlertDialogHeader>
@@ -418,8 +422,9 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
       {instantFocusModeEnabled && GUILT_QUESTIONS[currentGuiltQuestionIndex] && (
-        <AlertDialog open={showGuiltDialog} onOpenChange={setShowGuiltDialog}>
+        <AlertDialog open={showGuiltDialog} onOpenChange={(open) => { if(!open) handleCancelGuiltPause(); else setShowGuiltDialog(true); }}>
             <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2.5 text-warning font-bold text-xl"><ShieldAlert className="h-7 w-7 animate-pulse-glow"/> Focus Challenge!</AlertDialogTitle>
@@ -429,8 +434,17 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
                     </div>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="gap-2 sm:gap-3 pt-4">
-                    <Button variant="outline" onClick={handleCancelGuiltPause} className="rounded-full px-6 py-2.5 shadow-md hover:bg-muted/20 transition-colors flex-1 sm:flex-initial">No, I'll Continue Working</Button>
-                    <Button variant="destructive" onClick={handleConfirmGuiltPause} className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial">{currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1 ? "Acknowledge & Next Question" : "Yes, I Still Want to Pause"}</Button>
+                    <Button variant="outline" onClick={handleCancelGuiltPause} className="rounded-full px-6 py-2.5 shadow-md hover:bg-muted/20 transition-colors flex-1 sm:flex-initial">No, I'll Continue</Button>
+                    <Button 
+                        variant="destructive" 
+                        onClick={handleConfirmGuiltPause} 
+                        disabled={isGuiltActionDisabled}
+                        className="rounded-full px-6 py-2.5 shadow-lg hover:opacity-90 transition-opacity flex-1 sm:flex-initial min-w-[200px]"
+                    >
+                        {isGuiltActionDisabled && guiltActionCountdown > 0 ? 
+                            `Next in ${guiltActionCountdown}s` : 
+                            (currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1 ? "Acknowledge & Next" : "Yes, I Still Want to Pause")}
+                    </Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
@@ -453,3 +467,5 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
     </div>
   );
 }
+
+    

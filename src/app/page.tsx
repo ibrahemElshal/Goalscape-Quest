@@ -216,7 +216,7 @@ export default function Home() {
 
     // Handle Session Title
     const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
-    setCurrentSessionTitle(sessionTitle);
+    setCurrentSessionTitle(sessionTitle); // This will show current session peak, resets on next active session
     if (sessionTitle) {
       const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
       // Avoid rapid duplicate toasts if multiple events fire closely
@@ -226,7 +226,6 @@ export default function Home() {
         toast({ title: `🏆 Session Title Unlocked!`, description: (<span className="flex items-center gap-1">{sessionTitle.icon} {sessionTitle.title} ({formatMilliseconds(sessionDurationMs, true)})</span>), variant: "default" });
       }
     }
-    // Total time title is handled by handleTimerTick or handleStopwatchBlockUpdate
   }, [isMounted, earnedBadges, toast]);
 
 
@@ -253,7 +252,7 @@ export default function Home() {
   }, [toast]);
 
   const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />;
+    if (!isMounted) return <div className="h-5 w-5" />; // Placeholder for SSR
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
@@ -297,7 +296,7 @@ export default function Home() {
             </CardContent>
           </Card>
           <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
               <CardContent><Stopwatch onStop={handleStopwatchCompletion} onStateChange={handleStopwatchStateChange} /></CardContent>
             </Card>
         </div>
@@ -355,3 +354,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

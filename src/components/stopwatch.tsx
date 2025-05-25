@@ -1,20 +1,20 @@
+
 // src/components/stopwatch.tsx
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Play, Pause, RotateCcw, Flag, Timer as TimerIcon, ListChecks } from 'lucide-react';
+import { Play, Pause, RotateCcw, Flag, ListChecks, Award } from 'lucide-react'; // Added Award icon
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { formatMilliseconds } from '@/lib/utils';
 
-// Type for Lap entries
 interface Lap {
     lapNumber: number;
-    lapTime: number; // in milliseconds
-    totalTime: number; // in milliseconds
+    lapTime: number;
+    totalTime: number;
 }
 
 const LOCAL_STORAGE_STOPWATCH_LAPS = 'stopwatchLaps';
@@ -22,18 +22,18 @@ const LOCAL_STORAGE_STOPWATCH_TIME = 'stopwatchTime';
 const LOCAL_STORAGE_STOPWATCH_ACTIVE = 'stopwatchActive';
 const LOCAL_STORAGE_STOPWATCH_START_TIME = 'stopwatchStartTime';
 const LOCAL_STORAGE_STOPWATCH_PAUSED_TIME = 'stopwatchPausedTime';
-
+const LOCAL_STORAGE_STOPWATCH_LONGEST_RUN = 'stopwatchLongestRun'; // New key for longest run
 
 interface StopwatchProps {
     onStop?: (elapsedTimeMs: number) => void;
-    onStateChange?: (isActive: boolean) => void; // New prop for state changes
+    onStateChange?: (isActive: boolean) => void;
 }
-
 
 export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
     const [time, setTime] = useState<number>(0);
     const [isActive, setIsActive] = useState<boolean>(false);
     const [laps, setLaps] = useState<Lap[]>([]);
+    const [longestRunMs, setLongestRunMs] = useState<number>(0); // State for longest run
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const startTimeRef = useRef<number>(0);
     const lastLapTimeRef = useRef<number>(0);
@@ -49,111 +49,87 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         const storedLaps = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LAPS);
         const storedStartTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
         const storedPausedTime = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
+        const storedLongestRun = localStorage.getItem(LOCAL_STORAGE_STOPWATCH_LONGEST_RUN);
 
         let initialTime = 0;
         if (storedTime) {
             const parsedTime = parseInt(storedTime, 10);
-            if (!isNaN(parsedTime)) {
-                initialTime = parsedTime;
-            }
+            if (!isNaN(parsedTime)) initialTime = parsedTime;
         }
 
         let shouldBeActive = storedActive === 'true';
 
         if (shouldBeActive && storedPausedTime) {
-            // If it was paused, it shouldn't start active on load
             shouldBeActive = false;
-            startTimeRef.current = Date.now() - initialTime; // Set start time based on paused state
+            startTimeRef.current = Date.now() - initialTime;
         } else if (shouldBeActive && storedStartTime) {
             const startTimestamp = parseInt(storedStartTime, 10);
             if (!isNaN(startTimestamp)) {
-                // Calculate current time based on stored start time
                 initialTime = Date.now() - startTimestamp;
-                 // Store the effective start time based on loaded time and current time
-                startTimeRef.current = startTimestamp; // Use the actual stored start time
+                startTimeRef.current = startTimestamp;
             } else {
-                shouldBeActive = false; // Invalid start time, treat as not active
+                shouldBeActive = false;
             }
         } else {
-             // If not active but has time, this means it was paused. Start time needs to be based on this.
             startTimeRef.current = Date.now() - initialTime;
         }
 
-
         setTime(initialTime);
         setIsActive(shouldBeActive);
-
 
         if (storedLaps) {
             try {
                 const parsedLaps = JSON.parse(storedLaps);
                 if (Array.isArray(parsedLaps)) {
                     setLaps(parsedLaps);
-                    if (parsedLaps.length > 0) {
-                        lastLapTimeRef.current = parsedLaps.reduce((max, lap) => Math.max(max, lap.totalTime), 0);
-                    } else {
-                        lastLapTimeRef.current = 0;
-                    }
+                    lastLapTimeRef.current = parsedLaps.reduce((max, lap) => Math.max(max, lap.totalTime), 0);
                 }
-            } catch (e) {
-                console.error("Error parsing laps from localStorage", e);
-                localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
-            }
+            } catch (e) { console.error("Error parsing laps from localStorage", e); }
         }
 
-        // Notify initial state after mount and loading
+        if (storedLongestRun) {
+            const parsedLongestRun = parseInt(storedLongestRun, 10);
+            if (!isNaN(parsedLongestRun)) setLongestRunMs(parsedLongestRun);
+        }
+        
         onStateChange?.(shouldBeActive);
 
-
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-        };
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []); // Run only once on mount
+    }, []); 
 
     useEffect(() => {
         if (isMounted && isActive) {
-            if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current < time - 50 )) { // Re-sync if significant drift
+            if (startTimeRef.current === 0 || (Date.now() - startTimeRef.current < time - 50 )) {
                startTimeRef.current = Date.now() - time;
             }
-
-            timerRef.current = setInterval(() => {
-                setTime(Date.now() - startTimeRef.current);
-            }, 50); // Update interval more frequently for smoother display
-
+            timerRef.current = setInterval(() => setTime(Date.now() - startTimeRef.current), 50);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
-
         } else {
             if (timerRef.current) clearInterval(timerRef.current);
-             if (isMounted && !isActive && time > 0) {
+            if (isMounted && !isActive && time > 0) {
                 localStorage.setItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME, Date.now().toString());
-             }
+            }
         }
-
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-        };
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
     }, [isActive, isMounted, time]);
-
 
     useEffect(() => {
         if (isMounted && typeof window !== 'undefined') {
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_TIME, time.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_ACTIVE, isActive.toString());
             localStorage.setItem(LOCAL_STORAGE_STOPWATCH_LAPS, JSON.stringify(laps));
-            if (isActive) {
-                localStorage.setItem(LOCAL_STORAGE_STOPWATCH_START_TIME, startTimeRef.current.toString());
-            } else {
-                localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
-            }
+            localStorage.setItem(LOCAL_STORAGE_STOPWATCH_LONGEST_RUN, longestRunMs.toString());
+            if (isActive) localStorage.setItem(LOCAL_STORAGE_STOPWATCH_START_TIME, startTimeRef.current.toString());
+            else localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
         }
-    }, [time, isActive, laps, isMounted]);
+    }, [time, isActive, laps, longestRunMs, isMounted]);
 
     const handleStart = useCallback(() => {
          if (!isActive) {
             startTimeRef.current = Date.now() - time;
             setIsActive(true);
-            onStateChange?.(true); // Notify parent
+            onStateChange?.(true);
             toast({ title: "⏱️ Stopwatch Started", description: "Time is racing!", variant: "default" });
          }
     }, [isActive, time, toast, onStateChange]);
@@ -161,60 +137,71 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
     const handlePause = useCallback(() => {
          if (isActive) {
             setIsActive(false);
-            onStateChange?.(false); // Notify parent
-             if (timerRef.current) clearInterval(timerRef.current);
-             toast({ title: "⏸️ Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
-             // Consider if onStop should be called on pause or only on reset/explicit stop
-             // onStop?.(time);
+            onStateChange?.(false);
+            if (timerRef.current) clearInterval(timerRef.current);
+            toast({ title: "⏸️ Stopwatch Paused", description: `Current time: ${formatMilliseconds(time)}`, variant: "destructive" });
          }
-    }, [isActive, time, toast, onStateChange]); // Removed onStop from dependencies for now
+    }, [isActive, time, toast, onStateChange]);
 
     const handleReset = useCallback(() => {
         const finalTime = time;
         const wasActive = isActive;
+        
         setIsActive(false);
-        if (wasActive) {
-            onStateChange?.(false); // Notify parent if it was active
-        }
+        if (wasActive) onStateChange?.(false);
+        
         setTime(0);
         setLaps([]);
         lastLapTimeRef.current = 0;
         startTimeRef.current = 0;
         if (timerRef.current) clearInterval(timerRef.current);
+
         if (typeof window !== 'undefined') {
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_ACTIVE);
-            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS);
+            localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_LAPS); // Laps are reset too
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_START_TIME);
             localStorage.removeItem(LOCAL_STORAGE_STOPWATCH_PAUSED_TIME);
         }
+
         toast({ title: "🔄 Stopwatch Reset", description: "Ready for a new time trial!" });
+        
         if (finalTime > 0) {
-            onStop?.(finalTime); // Call onStop with the final accumulated time on reset
+            onStop?.(finalTime); // Call onStop with the final accumulated time
+            if (finalTime > longestRunMs) {
+                setLongestRunMs(finalTime);
+                toast({ title: "🎉 New Longest Run!", description: `Achieved: ${formatMilliseconds(finalTime)}`, variant: "default" });
+            }
         }
-    }, [toast, onStop, time, isActive, onStateChange]);
+    }, [toast, onStop, time, isActive, onStateChange, longestRunMs]);
 
      const handleLap = useCallback(() => {
         if (!isActive || time === 0) return;
-
         const currentTotalTime = time;
         const lapTime = currentTotalTime - lastLapTimeRef.current;
-        const newLap: Lap = {
-            lapNumber: laps.length + 1,
-            lapTime: lapTime,
-            totalTime: currentTotalTime,
-        };
+        const newLap: Lap = { lapNumber: laps.length + 1, lapTime: lapTime, totalTime: currentTotalTime };
         setLaps(prevLaps => [newLap, ...prevLaps]);
         lastLapTimeRef.current = currentTotalTime;
         toast({ title: `🚩 Lap ${newLap.lapNumber}`, description: `Time: ${formatMilliseconds(lapTime)}` });
     }, [isActive, time, laps, toast]);
 
-
     return (
-        <div className="flex flex-col items-center space-y-6 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
+        <div className="flex flex-col items-center space-y-5 p-4 rounded-xl bg-card/50 backdrop-blur-sm shadow-inner border border-border/30">
             <div className="text-7xl md:text-8xl font-mono font-extrabold text-secondary-foreground tracking-wider tabular-nums text-shadow-glow-secondary">
                 {isMounted ? formatMilliseconds(time) : '00:00:00.00'}
             </div>
+            
+            {isMounted && (
+                <div className="text-center text-sm font-medium text-muted-foreground mt-1">
+                    <span className="flex items-center gap-1.5 justify-center">
+                        <Award className="h-4 w-4 text-accent" />
+                        Longest Run: 
+                        <span className="font-bold text-foreground">
+                            {longestRunMs > 0 ? formatMilliseconds(longestRunMs) : 'N/A'}
+                        </span>
+                    </span>
+                </div>
+            )}
 
             <div className="flex space-x-3 md:space-x-4 items-center">
                 {!isActive ? (
@@ -239,12 +226,12 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
             </div>
 
             {laps.length > 0 && (
-                <div className="w-full max-w-lg mt-6 bg-card/70 p-4 rounded-lg shadow-lg border border-border/40">
+                <div className="w-full max-w-lg mt-5 bg-card/70 p-4 rounded-lg shadow-lg border border-border/40">
                     <h3 className="text-lg font-semibold mb-3 text-center text-muted-foreground flex items-center justify-center gap-2">
                         <ListChecks size={20} className="text-primary" /> Lap Records
                     </h3>
                     <Separator className="mb-3 bg-border/30" />
-                    <ScrollArea className="h-[160px] w-full rounded-md border border-border/30 bg-background/60 p-3 shadow-inner">
+                    <ScrollArea className="h-[150px] w-full rounded-md border border-border/30 bg-background/60 p-3 shadow-inner">
                         <table className="w-full text-sm text-left tabular-nums">
                             <thead className="sticky top-0 bg-background/90 backdrop-blur-sm z-10">
                                 <tr className="border-b border-border/40 text-muted-foreground">
@@ -267,7 +254,6 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
                     </ScrollArea>
                 </div>
             )}
-
              <style jsx>{`
                  .text-shadow-glow-secondary {
                      text-shadow: 0 0 10px hsl(var(--secondary-foreground), 0.4), 0 0 20px hsl(var(--secondary-foreground), 0.2);
@@ -279,3 +265,5 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         </div>
     );
 }
+
+    
