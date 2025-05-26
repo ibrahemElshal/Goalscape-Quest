@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3 } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask } from '@/types/goal';
@@ -25,7 +25,7 @@ import { AchievementTracker } from '@/components/achievement-tracker';
 import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
 import { WakeUpTimer } from '@/components/wake-up-timer';
-import { HourlyActivityBar } from '@/components/hourly-activity-bar'; // Added import
+import { HourlyActivityBar } from '@/components/hourly-activity-bar';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -38,6 +38,9 @@ const LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME = 'dailyGoalStudyTime';
 const LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY = 'achievedStudyTimeTodayMs';
 const LOCAL_STORAGE_HOURLY_STUDY_DATA = 'goalscapeHourlyStudyData';
 const LOCAL_STORAGE_HOURLY_STUDY_DATE = 'goalscapeHourlyStudyDate';
+const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA = 'goalscapeBackedUpHourlyStudyData';
+const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE = 'goalscapeBackedUpHourlyStudyDate';
+
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
 
@@ -66,7 +69,10 @@ export default function Home() {
   const isStudyActive = isTimerActive || isStopwatchActive;
 
   const [studyMinutesPerHour, setStudyMinutesPerHour] = useState<number[]>(new Array(24).fill(0));
-  const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null);
+  const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null); // Tracks the date for which the current hourly data is valid
+
+  const [backedUpStudyMinutesPerHour, setBackedUpStudyMinutesPerHour] = useState<number[] | null>(null);
+  const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -104,7 +110,7 @@ export default function Home() {
     const storedAchievedStudyTimeToday = localStorage.getItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY);
      if (storedAchievedStudyTimeToday) {
         const parsedAchievedTime = parseInt(storedAchievedStudyTimeToday, 10);
-        if (storedLastVisit === today) { setAchievedStudyTimeTodayMs(parsedAchievedTime); } else {setAchievedStudyTimeTodayMs(0);} // Reset if new day but dialog not handled yet
+        if (storedLastVisit === today) { setAchievedStudyTimeTodayMs(parsedAchievedTime); } else {setAchievedStudyTimeTodayMs(0);} 
     }
 
 
@@ -115,12 +121,27 @@ export default function Home() {
         const storedHourlyData = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATA);
         if (storedHourlyData) { try { loadedStudyMinutesPerHour = JSON.parse(storedHourlyData); } catch (e) { console.error("Error parsing hourly data", e); } }
     } else {
-        // If different day, reset hourly data and update stored date
-        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(loadedStudyMinutesPerHour));
+        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(loadedStudyMinutesPerHour)); // Reset for new day
         localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA); // Clear old backup
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+        setBackedUpStudyMinutesPerHour(null);
+        setLastBackupDate(null);
     }
     setStudyMinutesPerHour(loadedStudyMinutesPerHour);
-    setLastHourlyDataResetDate(today); // Track that we've processed hourly data for today
+    setLastHourlyDataResetDate(today);
+
+    // Load Backed Up Hourly Data
+    const storedBackupDate = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+    if (storedBackupDate === today) {
+      const storedBackupData = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
+      if (storedBackupData) { try { setBackedUpStudyMinutesPerHour(JSON.parse(storedBackupData)); setLastBackupDate(today); } catch (e) { console.error("Error parsing backed up hourly data", e); } }
+    } else { // If backup is from a previous day, clear it
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+        setBackedUpStudyMinutesPerHour(null);
+        setLastBackupDate(null);
+    }
 
 
     // Load Quote
@@ -140,7 +161,7 @@ export default function Home() {
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted]); // updateProgress is not a direct dependency of this initial load effect
+  }, [isMounted, updateProgress]); // updateProgress added here to satisfy eslint, ensure it's stable
 
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
@@ -149,6 +170,16 @@ export default function Home() {
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString()); }, [dailyGoalStudyTime, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, achievedStudyTimeTodayMs.toString()); }, [achievedStudyTimeTodayMs, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined' || !lastHourlyDataResetDate) return; localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(studyMinutesPerHour)); localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, lastHourlyDataResetDate); }, [studyMinutesPerHour, lastHourlyDataResetDate, isMounted]);
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    if (backedUpStudyMinutesPerHour && lastBackupDate) {
+      localStorage.setItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA, JSON.stringify(backedUpStudyMinutesPerHour));
+      localStorage.setItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE, lastBackupDate);
+    } else {
+      localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
+      localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+    }
+  }, [backedUpStudyMinutesPerHour, lastBackupDate, isMounted]);
 
 
   const fetchQuote = useCallback(async () => {
@@ -216,13 +247,26 @@ export default function Home() {
 
   const resetAllDailyData = () => {
     const today = new Date().toDateString();
+    
+    // Backup hourly data if it exists for today and isn't all zeros
+    const currentHourlyDataIsMeaningful = studyMinutesPerHour.some(minutes => minutes > 0);
+    if (lastHourlyDataResetDate === today && currentHourlyDataIsMeaningful) {
+        setBackedUpStudyMinutesPerHour([...studyMinutesPerHour]);
+        setLastBackupDate(today);
+        toast({ title: "Hourly Data Backed Up", description: "You can restore it if this reset was accidental.", variant: "default" });
+    } else {
+        // No meaningful data to back up or not from today
+        setBackedUpStudyMinutesPerHour(null);
+        setLastBackupDate(null);
+    }
+
     setAchievedStudyTimeTodayMs(0);
     localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
     setStudyMinutesPerHour(new Array(24).fill(0));
     localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(new Array(24).fill(0)));
     localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
-    setLastHourlyDataResetDate(today); // Ensure this is set for the new day
-    localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); // For goals
+    setLastHourlyDataResetDate(today); 
+    localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); 
   };
 
   const handleReviewGoals = () => {
@@ -236,17 +280,43 @@ export default function Home() {
   };
    const handleKeepGoals = () => { 
     setShowResetDialog(false); 
-    // Don't reset achievedStudyTimeTodayMs or hourly data if keeping goals.
-    // Just update the last visit date for goals.
-    if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, new Date().toDateString()); }
-    // Ensure hourly data date is also updated if it was from a previous day, but keep its data
     const today = new Date().toDateString();
+    if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); }
+    
+    // If hourly data was for a previous day, update its date to today but keep the data.
+    // No backup/restore is needed here as data isn't being cleared.
     const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
     if (storedHourlyDate !== today) {
         localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
-        setLastHourlyDataResetDate(today);
+        setLastHourlyDataResetDate(today); // Ensure this reflects current state
+    }
+    // Clear any existing backup from previous day if "keep" is chosen for a new day
+    const storedBackupDate = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+    if (storedBackupDate && storedBackupDate !== today) {
+        setBackedUpStudyMinutesPerHour(null);
+        setLastBackupDate(null);
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     }
  };
+
+  const handleRestoreHourlyData = useCallback(() => {
+    if (backedUpStudyMinutesPerHour && lastBackupDate === new Date().toDateString()) {
+        setStudyMinutesPerHour([...backedUpStudyMinutesPerHour]);
+        setLastHourlyDataResetDate(lastBackupDate); // Ensure this is also set to the backup date
+
+        // Clear the backup after restoring
+        setBackedUpStudyMinutesPerHour(null);
+        setLastBackupDate(null);
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
+            localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
+        }
+        toast({ title: "Hourly Data Restored", description: "Your previous hourly study focus has been restored.", variant: "default" });
+    } else {
+        toast({ title: "Restore Failed", description: "No valid backup found for today.", variant: "destructive" });
+    }
+  }, [backedUpStudyMinutesPerHour, lastBackupDate, toast]);
 
 
   const checkAndAwardTotalTimeTitle = useCallback((newTotalTimeMs: number) => {
@@ -344,18 +414,26 @@ export default function Home() {
 
   const handleResetDailyStudyGoal = useCallback(() => {
     setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
-    setAchievedStudyTimeTodayMs(0); // Also reset achieved time for the day
-    toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes. Progress reset.`, variant: "default" });
-  }, [toast]);
+    // Also reset achieved time for the day if the goal itself is reset manually
+    if (achievedStudyTimeTodayMs > 0) {
+        setAchievedStudyTimeTodayMs(0);
+         toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes. Today's achieved time also reset.`, variant: "default" });
+    } else {
+        toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes.`, variant: "default" });
+    }
+  }, [toast, achievedStudyTimeTodayMs]);
 
   const renderThemeToggle = () => {
-    if (!isMounted) return <div className="h-5 w-5" />; 
+    if (!isMounted) return <div className="h-5 w-5 animate-pulse bg-muted rounded-full" />; 
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
     const p = Math.max(0, Math.min(100, value)) / 100; const hue = p * 120; return `hsl(${hue}, 70%, 50%)`;
   };
   const studyTimeProgress = dailyGoalStudyTime > 0 ? Math.min(100, Math.round((achievedStudyTimeTodayMs / (dailyGoalStudyTime * 60 * 1000)) * 100)) : 0;
+
+  const canRestoreHourlyData = !!backedUpStudyMinutesPerHour && lastBackupDate === new Date().toDateString() && studyMinutesPerHour.every(m => m === 0);
+
 
   return (
     <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300">
@@ -426,7 +504,11 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        <HourlyActivityBar studyMinutesPerHour={studyMinutesPerHour} />
+        <HourlyActivityBar 
+            studyMinutesPerHour={studyMinutesPerHour} 
+            canRestore={canRestoreHourlyData}
+            onRestore={handleRestoreHourlyData}
+        />
 
 
       <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
@@ -454,5 +536,3 @@ export default function Home() {
     </div>
   );
 }
-
-    

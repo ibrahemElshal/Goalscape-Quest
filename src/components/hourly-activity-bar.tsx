@@ -1,43 +1,44 @@
+
 // src/components/hourly-activity-bar.tsx
 'use client';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { BarChart3 } from 'lucide-react'; // Example icon
+import { Button } from '@/components/ui/button';
+import { BarChart3, Undo2 } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 
 interface HourlyActivityBarProps {
-  studyMinutesPerHour: number[]; // Array of 24 numbers, each 0-60
+  studyMinutesPerHour: number[]; 
+  canRestore: boolean;
+  onRestore: () => void;
 }
 
 const getIntensityColor = (minutes: number): string => {
-  if (minutes <= 0) return 'hsl(var(--muted) / 0.2)'; // More subtle for empty
-  if (minutes >= 60) return 'hsl(130, 70%, 45%)'; // Darker, saturated green for full hour
+  if (minutes <= 0) return 'hsl(var(--muted) / 0.2)'; 
+  if (minutes >= 60) return 'hsl(130, 70%, 45%)'; 
   
   const percentage = Math.max(0, Math.min(1, minutes / 60));
   
-  // Interpolate lightness: from a lighter green to a medium green.
-  // Start with a base green hue (e.g., 130)
-  // Min minutes (e.g., 1 min) -> lighter green (e.g., lightness 65-70%)
-  // Max minutes (e.g., 59 mins) -> more intense green (e.g., lightness 50-55%)
   const minLightness = 70;
   const maxLightness = 50;
   const lightness = minLightness - (percentage * (minLightness - maxLightness));
   
-  // Keep saturation relatively high for vibrancy
-  const saturation = 60 + (percentage * 10); // Increase saturation slightly with more minutes
+  const saturation = 60 + (percentage * 10);
 
   return `hsl(130, ${saturation}%, ${lightness}%)`;
 };
 
 
-export function HourlyActivityBar({ studyMinutesPerHour }: HourlyActivityBarProps) {
+export function HourlyActivityBar({ studyMinutesPerHour, canRestore, onRestore }: HourlyActivityBarProps) {
   if (!studyMinutesPerHour || studyMinutesPerHour.length !== 24) {
     return (
         <Card className="shadow-md border-l-4 border-blue-400 bg-card rounded-lg mt-6 md:mt-8">
             <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-lg">
-                    <BarChart3 className="h-5 w-5 text-blue-400" /> Hourly Study Focus
+                <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-lg">
+                    <span className="flex items-center gap-2">
+                        <BarChart3 className="h-5 w-5 text-blue-400" /> Hourly Study Focus
+                    </span>
                 </CardTitle>
             </CardHeader>
             <CardContent className="pt-2">
@@ -50,9 +51,17 @@ export function HourlyActivityBar({ studyMinutesPerHour }: HourlyActivityBarProp
   return (
     <Card className="shadow-xl border-l-4 border-blue-400 transition-all duration-300 bg-card hover:shadow-2xl rounded-xl mt-6 md:mt-8 card-interactive-hover">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl">
-          <BarChart3 className="h-6 w-6 text-blue-400 animate-pulse-glow" /> Hourly Study Focus
-        </CardTitle>
+        <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl">
+            <BarChart3 className="h-6 w-6 text-blue-400 animate-pulse-glow" /> Hourly Study Focus
+            </CardTitle>
+            {canRestore && (
+                <Button onClick={onRestore} variant="outline" size="sm" className="rounded-lg shadow-md hover:bg-accent/20 transform hover:scale-105 transition-all text-xs">
+                    <Undo2 className="h-4 w-4 mr-1.5" />
+                    Restore Cleared Data
+                </Button>
+            )}
+        </div>
       </CardHeader>
       <CardContent className="pt-3 pb-5">
         <TooltipProvider delayDuration={50}>
