@@ -1,17 +1,26 @@
 
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, forwardRef } from 'react';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, ShieldQuestion, ShieldCheck, Axe, CheckSquare, Square, Clock, Flag, GripVertical } from 'lucide-react';
+import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, Flag, GripVertical, CheckSquare, Square, Clock } from 'lucide-react';
 import { cn, formatMilliseconds } from '@/lib/utils';
 import { SubtaskList } from './subtask-list';
 import { Progress } from '@/components/ui/progress';
-import type { DraggableProvidedDragHandleProps } from 'react-beautiful-dnd';
+import type { DraggableProvidedDragHandleProps, DraggableProvidedDraggableProps } from 'react-beautiful-dnd';
 
-interface GoalItemProps {
+const priorityOrder: (GoalPriority | undefined)[] = [undefined, 'low', 'medium', 'high'];
+const priorityIconsAndColors: Record<GoalPriority | 'undefined', { icon: React.ElementType, color: string, label: string }> = {
+  'low': { icon: Flag, color: 'text-green-500', label: 'Low Priority' },
+  'medium': { icon: Flag, color: 'text-yellow-500', label: 'Medium Priority' },
+  'high': { icon: Flag, color: 'text-red-500', label: 'High Priority' },
+  'undefined': { icon: Flag, color: 'text-gray-400', label: 'Set Priority' }
+};
+
+// Update GoalItemProps to accept DraggableProvidedDraggableProps attributes
+interface GoalItemProps extends Omit<React.HTMLAttributes<HTMLLIElement>, 'onDragStart' | 'onDragEnd'> {
   goal: Goal;
   onToggleGoal: (id: string) => void;
   onDeleteGoal: (id:string) => void;
@@ -24,15 +33,7 @@ interface GoalItemProps {
   dragHandleProps?: DraggableProvidedDragHandleProps | null | undefined;
 }
 
-const priorityOrder: (GoalPriority | undefined)[] = [undefined, 'low', 'medium', 'high'];
-const priorityIconsAndColors: Record<GoalPriority | 'undefined', { icon: React.ElementType, color: string, label: string }> = {
-  'low': { icon: Flag, color: 'text-green-500', label: 'Low Priority' },
-  'medium': { icon: Flag, color: 'text-yellow-500', label: 'Medium Priority' },
-  'high': { icon: Flag, color: 'text-red-500', label: 'High Priority' },
-  'undefined': { icon: Flag, color: 'text-gray-400', label: 'Set Priority' }
-};
-
-export function GoalItem({
+export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
   goal,
   onToggleGoal,
   onDeleteGoal,
@@ -42,8 +43,10 @@ export function GoalItem({
   onDeleteSubtask,
   onEditSubtask,
   listType,
-  dragHandleProps
-}: GoalItemProps) {
+  dragHandleProps,
+  className, // Extract className to merge with cn
+  ...rest // Spread other props (like style from draggableProps)
+}, ref) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(goal.text);
   const [editApproxTime, setEditApproxTime] = useState<string>(
@@ -138,11 +141,16 @@ export function GoalItem({
   const { icon: PriorityIcon, color: priorityColor, label: priorityLabel } = priorityIconsAndColors[goal.priority || 'undefined'];
 
   return (
-    <li className={cn(
+    <li
+      ref={ref} // Apply the forwarded ref
+      {...rest}  // Spread draggableProps (includes style, etc.)
+      className={cn(
         "flex flex-col p-3.5 bg-card rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 group space-y-2.5 border-l-[5px]",
         listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
-        "animate-fade-in transform hover:-translate-y-0.5"
-        )}>
+        "animate-fade-in transform hover:-translate-y-0.5", // This transform might still need adjustment if issues persist
+        className // Merge with any className passed via draggableProps
+      )}
+    >
       <div className="flex items-start space-x-1.5">
         <div {...dragHandleProps} className="flex-shrink-0 cursor-grab self-center p-1 text-muted-foreground hover:text-primary">
           <GripVertical size={18} />
@@ -255,4 +263,5 @@ export function GoalItem({
       `}</style>
     </li>
   );
-}
+});
+GoalItem.displayName = 'GoalItem';

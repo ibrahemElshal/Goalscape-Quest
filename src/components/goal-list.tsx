@@ -42,24 +42,20 @@ export function GoalList({
           {goals.map((goal, index) => (
             <Draggable key={goal.id} draggableId={goal.id} index={index}>
               {(providedDraggable) => (
-                <div
-                  ref={providedDraggable.innerRef}
-                  {...providedDraggable.draggableProps}
-                  // {...providedDraggable.dragHandleProps} // We'll use a custom handle in GoalItem
-                >
-                  <GoalItem
-                    goal={goal}
-                    onToggleGoal={onToggleGoal}
-                    onDeleteGoal={onDeleteGoal}
-                    onEditGoal={onEditGoal}
-                    onAddSubtask={onAddSubtask}
-                    onToggleSubtask={onToggleSubtask}
-                    onDeleteSubtask={onDeleteSubtask}
-                    onEditSubtask={onEditSubtask}
-                    listType={listType}
-                    dragHandleProps={providedDraggable.dragHandleProps} // Pass drag handle props
-                  />
-                </div>
+                <GoalItem
+                  ref={providedDraggable.innerRef} // Pass the ref here
+                  {...providedDraggable.draggableProps} // Spread draggable props
+                  goal={goal}
+                  onToggleGoal={onToggleGoal}
+                  onDeleteGoal={onDeleteGoal}
+                  onEditGoal={onEditGoal}
+                  onAddSubtask={onAddSubtask}
+                  onToggleSubtask={onToggleSubtask}
+                  onDeleteSubtask={onDeleteSubtask}
+                  onEditSubtask={onEditSubtask}
+                  listType={listType}
+                  dragHandleProps={providedDraggable.dragHandleProps} // Pass drag handle props
+                />
               )}
             </Draggable>
           ))}
@@ -69,4 +65,3 @@ export function GoalList({
     </Droppable>
   );
 }
-
