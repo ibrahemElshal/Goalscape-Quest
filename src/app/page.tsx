@@ -85,6 +85,16 @@ export default function Home() {
     setProgress(newProgress);
   }, []);
 
+  const fetchQuote = useCallback(async () => {
+    setIsLoadingQuote(true);
+    try {
+      const result = await generateMotivationalQuote({}); const quote = result?.quote;
+      if (quote) { setMotivationalQuote(quote); if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_QUOTE, JSON.stringify(quote)); localStorage.setItem(LOCAL_STORAGE_QUOTE_DATE, new Date().toDateString()); } }
+      else { throw new Error("No quote returned"); }
+    } catch (error) { console.error('Error fetching quote:', error); setMotivationalQuote({ text: 'Keep pushing forward!', author: 'Goalscape' }); }
+    finally { setIsLoadingQuote(false); }
+  }, []);
+
   useEffect(() => { setIsMounted(true); }, []);
 
   useEffect(() => {
@@ -170,17 +180,6 @@ export default function Home() {
       localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     }
   }, [backedUpStudyMinutesPerHour, lastBackupDate, isMounted]);
-
-
-  const fetchQuote = useCallback(async () => {
-    setIsLoadingQuote(true);
-    try {
-      const result = await generateMotivationalQuote({}); const quote = result?.quote;
-      if (quote) { setMotivationalQuote(quote); if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_QUOTE, JSON.stringify(quote)); localStorage.setItem(LOCAL_STORAGE_QUOTE_DATE, new Date().toDateString()); } }
-      else { throw new Error("No quote returned"); }
-    } catch (error) { console.error('Error fetching quote:', error); setMotivationalQuote({ text: 'Keep pushing forward!', author: 'Goalscape' }); }
-    finally { setIsLoadingQuote(false); }
-  }, []);
 
   const addGoal = (text: string, approximateTimeMinutes?: number) => {
     const newGoal: Goal = { 
