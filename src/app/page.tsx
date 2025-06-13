@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
-import type { Goal, Subtask } from '@/types/goal';
+import type { Goal, Subtask, GoalPriority } from '@/types/goal';
 import { cn, formatMilliseconds } from '@/lib/utils';
 import type { TitleDefinition, EarnedBadge } from '@/types/titles';
 import { SESSION_TITLES, TOTAL_TIME_TITLES, getHighestTitle } from '@/types/titles';
@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
 import { WakeUpTimer } from '@/components/wake-up-timer';
 import { HourlyActivityBar } from '@/components/hourly-activity-bar';
+import { DragDropContext, type DropResult } from 'react-beautiful-dnd';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -69,11 +70,10 @@ export default function Home() {
   const isStudyActive = isTimerActive || isStopwatchActive;
 
   const [studyMinutesPerHour, setStudyMinutesPerHour] = useState<number[]>(new Array(24).fill(0));
-  const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null); // Tracks the date for which the current hourly data is valid
+  const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null); 
 
   const [backedUpStudyMinutesPerHour, setBackedUpStudyMinutesPerHour] = useState<number[] | null>(null);
   const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
-
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
     let totalItems = 0; let completedItems = 0;
@@ -92,14 +92,12 @@ export default function Home() {
     
     const today = new Date().toDateString();
 
-    // Load Goals
     const storedGoals = localStorage.getItem(LOCAL_STORAGE_GOALS);
     const storedCompletedGoals = localStorage.getItem(LOCAL_STORAGE_COMPLETED_GOALS);
     let loadedGoals: Goal[] = []; let loadedCompletedGoals: Goal[] = [];
     try { if (storedGoals) loadedGoals = JSON.parse(storedGoals); if (storedCompletedGoals) loadedCompletedGoals = JSON.parse(storedCompletedGoals); } catch (error) { console.error("Error parsing goals:", error); }
     setGoals(loadedGoals); setCompletedGoals(loadedCompletedGoals); updateProgress(loadedGoals, loadedCompletedGoals);
     
-    // Daily Reset Dialog for Goals & Achieved Time
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
     if (storedLastVisit && storedLastVisit !== today) { 
         setShowResetDialog(true); 
@@ -113,17 +111,15 @@ export default function Home() {
         if (storedLastVisit === today) { setAchievedStudyTimeTodayMs(parsedAchievedTime); } else {setAchievedStudyTimeTodayMs(0);} 
     }
 
-
-    // Load Hourly Study Data & Handle Daily Reset for it
     const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
     let loadedStudyMinutesPerHour = new Array(24).fill(0);
     if (storedHourlyDate === today) {
         const storedHourlyData = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATA);
         if (storedHourlyData) { try { loadedStudyMinutesPerHour = JSON.parse(storedHourlyData); } catch (e) { console.error("Error parsing hourly data", e); } }
     } else {
-        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(loadedStudyMinutesPerHour)); // Reset for new day
+        localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(loadedStudyMinutesPerHour)); 
         localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
-        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA); // Clear old backup
+        localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA); 
         localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
         setBackedUpStudyMinutesPerHour(null);
         setLastBackupDate(null);
@@ -131,37 +127,31 @@ export default function Home() {
     setStudyMinutesPerHour(loadedStudyMinutesPerHour);
     setLastHourlyDataResetDate(today);
 
-    // Load Backed Up Hourly Data
     const storedBackupDate = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     if (storedBackupDate === today) {
       const storedBackupData = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
       if (storedBackupData) { try { setBackedUpStudyMinutesPerHour(JSON.parse(storedBackupData)); setLastBackupDate(today); } catch (e) { console.error("Error parsing backed up hourly data", e); } }
-    } else { // If backup is from a previous day, clear it
+    } else { 
         localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA);
         localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
         setBackedUpStudyMinutesPerHour(null);
         setLastBackupDate(null);
     }
 
-
-    // Load Quote
     const storedQuote = localStorage.getItem(LOCAL_STORAGE_QUOTE); const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
     let parsedQuote: Quote | null = null; try { if (storedQuote && storedQuoteDate === today) parsedQuote = JSON.parse(storedQuote); } catch (error) { console.error("Error parsing quote:", error); }
     if (parsedQuote) { setMotivationalQuote(parsedQuote); setIsLoadingQuote(false); } else { fetchQuote(); }
     
-    // Load Gamification Data
     const storedTotalTime = localStorage.getItem(LOCAL_STORAGE_TOTAL_STUDY_TIME); const storedBadges = localStorage.getItem(LOCAL_STORAGE_EARNED_BADGES);
     let loadedTotalTime = 0; let loadedBadges: EarnedBadge[] = [];
     try { if (storedTotalTime) loadedTotalTime = parseInt(storedTotalTime, 10); if (storedBadges) loadedBadges = JSON.parse(storedBadges); } catch(error) { console.error("Error parsing gamification data:", error); }
     setTotalStudyTimeMs(loadedTotalTime || 0); setEarnedBadges(loadedBadges);
     
-    // Load Daily Goal Time
     const storedDailyGoalStudyTime = localStorage.getItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME);
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted, updateProgress]); // updateProgress added here to satisfy eslint, ensure it's stable
+  }, [isMounted, updateProgress, fetchQuote]); 
 
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
@@ -193,7 +183,14 @@ export default function Home() {
   }, []);
 
   const addGoal = (text: string, approximateTimeMinutes?: number) => {
-    const newGoal: Goal = { id: Date.now().toString(), text, completed: false, subtasks: [], approximateTimeMs: approximateTimeMinutes ? approximateTimeMinutes * 60 * 1000 : undefined };
+    const newGoal: Goal = { 
+        id: Date.now().toString(), 
+        text, 
+        completed: false, 
+        subtasks: [], 
+        approximateTimeMs: approximateTimeMinutes ? approximateTimeMinutes * 60 * 1000 : undefined,
+        priority: 'medium' // Default priority
+    };
     setGoals(prev => [newGoal, ...prev]);
   };
   const toggleGoal = (id: string) => {
@@ -208,10 +205,12 @@ export default function Home() {
   const deleteGoal = (id: string, listType: 'today' | 'completed') => {
     if (listType === 'today') setGoals(prev => prev.filter(g => g.id !== id)); else setCompletedGoals(prev => prev.filter(g => g.id !== id));
   };
-  const editGoal = (id: string, newText: string, newApproxTimeMinutes: number | undefined, listType: 'today' | 'completed') => {
-    const updateList = (list: Goal[]) => list.map(g => g.id === id ? { ...g, text: newText, approximateTimeMs: newApproxTimeMinutes !== undefined ? newApproxTimeMinutes * 60 * 1000 : undefined } : g );
+
+  const editGoal = (id: string, updates: Partial<Omit<Goal, 'id' | 'subtasks'>>, listType: 'today' | 'completed') => {
+    const updateList = (list: Goal[]) => list.map(g => g.id === id ? { ...g, ...updates } : g );
     if (listType === 'today') setGoals(updateList); else setCompletedGoals(updateList);
   };
+
   const addSubtask = (goalId: string, text: string, approximateTimeMinutes?: number) => {
     const newSubtask: Subtask = { id: Date.now().toString(), text, completed: false, approximateTimeMs: approximateTimeMinutes ? approximateTimeMinutes * 60 * 1000 : undefined };
     let parentGoalListType: 'today' | 'completed' | null = null; let parentGoal = goals.find(g => g.id === goalId);
@@ -247,19 +246,15 @@ export default function Home() {
 
   const resetAllDailyData = () => {
     const today = new Date().toDateString();
-    
-    // Backup hourly data if it exists for today and isn't all zeros
     const currentHourlyDataIsMeaningful = studyMinutesPerHour.some(minutes => minutes > 0);
     if (lastHourlyDataResetDate === today && currentHourlyDataIsMeaningful) {
         setBackedUpStudyMinutesPerHour([...studyMinutesPerHour]);
         setLastBackupDate(today);
         toast({ title: "Hourly Data Backed Up", description: "You can restore it if this reset was accidental.", variant: "default" });
     } else {
-        // No meaningful data to back up or not from today
         setBackedUpStudyMinutesPerHour(null);
         setLastBackupDate(null);
     }
-
     setAchievedStudyTimeTodayMs(0);
     localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0');
     setStudyMinutesPerHour(new Array(24).fill(0));
@@ -282,15 +277,11 @@ export default function Home() {
     setShowResetDialog(false); 
     const today = new Date().toDateString();
     if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); }
-    
-    // If hourly data was for a previous day, update its date to today but keep the data.
-    // No backup/restore is needed here as data isn't being cleared.
     const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
     if (storedHourlyDate !== today) {
         localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
-        setLastHourlyDataResetDate(today); // Ensure this reflects current state
+        setLastHourlyDataResetDate(today); 
     }
-    // Clear any existing backup from previous day if "keep" is chosen for a new day
     const storedBackupDate = localStorage.getItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     if (storedBackupDate && storedBackupDate !== today) {
         setBackedUpStudyMinutesPerHour(null);
@@ -303,9 +294,7 @@ export default function Home() {
   const handleRestoreHourlyData = useCallback(() => {
     if (backedUpStudyMinutesPerHour && lastBackupDate === new Date().toDateString()) {
         setStudyMinutesPerHour([...backedUpStudyMinutesPerHour]);
-        setLastHourlyDataResetDate(lastBackupDate); // Ensure this is also set to the backup date
-
-        // Clear the backup after restoring
+        setLastHourlyDataResetDate(lastBackupDate); 
         setBackedUpStudyMinutesPerHour(null);
         setLastBackupDate(null);
         if (typeof window !== 'undefined') {
@@ -335,18 +324,15 @@ export default function Home() {
 
   const handleTimerTick = useCallback((tickMs: number) => {
     if (!isMounted || tickMs <= 0) return;
-    
     const now = Date.now();
     const currentHour = new Date(now).getHours();
     const minutesThisTick = tickMs / (60 * 1000);
-
     setAchievedStudyTimeTodayMs(prev => prev + tickMs);
     setTotalStudyTimeMs(prevTotalTime => {
         const newTotalTime = prevTotalTime + tickMs;
         checkAndAwardTotalTimeTitle(newTotalTime);
         return newTotalTime;
     });
-
     setStudyMinutesPerHour(prevHourlyData => {
         const newHourlyData = [...prevHourlyData];
         newHourlyData[currentHour] = Math.min(60, (newHourlyData[currentHour] || 0) + minutesThisTick);
@@ -354,10 +340,8 @@ export default function Home() {
     });
   }, [isMounted, checkAndAwardTotalTimeTitle]);
 
-
   const handleSessionGamification = useCallback((sessionDurationMs: number, sourceType: 'timer' | 'stopwatch') => {
     if (!isMounted || sessionDurationMs <= 0) return;
-
     const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
     setCurrentSessionTitle(sessionTitle); 
     if (sessionTitle) {
@@ -370,13 +354,10 @@ export default function Home() {
     }
   }, [isMounted, earnedBadges, toast]);
 
-
   const handleStopwatchCompletion = useCallback((sessionData: { durationMs: number; actualSessionStartTimeMs: number}) => {
     if (!isMounted || sessionData.durationMs <= 0) return;
-
     const { durationMs, actualSessionStartTimeMs } = sessionData;
     const endTimeMs = actualSessionStartTimeMs + durationMs;
-    
     setAchievedStudyTimeTodayMs(prev => prev + durationMs);
     setTotalStudyTimeMs(prevTotalTime => {
         const newTotalTime = prevTotalTime + durationMs;
@@ -384,23 +365,17 @@ export default function Home() {
         return newTotalTime;
     });
     handleSessionGamification(durationMs, 'stopwatch');
-
     setStudyMinutesPerHour(prevHourlyData => {
         const newHourlyData = [...prevHourlyData];
         let currentTimePointer = actualSessionStartTimeMs;
-
         while (currentTimePointer < endTimeMs) {
             const currentHourDate = new Date(currentTimePointer);
             const hour = currentHourDate.getHours();
-            
             const endOfThisHour = new Date(currentHourDate);
             endOfThisHour.setHours(hour + 1, 0, 0, 0);
-
             const msInThisHourSegment = Math.min(endTimeMs, endOfThisHour.getTime()) - currentTimePointer;
             const minutesInThisHourSegment = msInThisHourSegment / (60 * 1000);
-
             newHourlyData[hour] = Math.min(60, (newHourlyData[hour] || 0) + minutesInThisHourSegment);
-            
             currentTimePointer += msInThisHourSegment;
             if (msInThisHourSegment <= 0) break; 
         }
@@ -408,13 +383,11 @@ export default function Home() {
     });
   }, [isMounted, checkAndAwardTotalTimeTitle, handleSessionGamification]);
 
-
   const handleTimerStateChange = useCallback((isActive: boolean) => { setIsTimerActive(isActive); }, []);
   const handleStopwatchStateChange = useCallback((isActive: boolean) => { setIsStopwatchActive(isActive); }, []);
 
   const handleResetDailyStudyGoal = useCallback(() => {
     setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
-    // Also reset achieved time for the day if the goal itself is reset manually
     if (achievedStudyTimeTodayMs > 0) {
         setAchievedStudyTimeTodayMs(0);
          toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes. Today's achieved time also reset.`, variant: "default" });
@@ -422,6 +395,28 @@ export default function Home() {
         toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes.`, variant: "default" });
     }
   }, [toast, achievedStudyTimeTodayMs]);
+
+  const handleOnDragEnd = (result: DropResult) => {
+    if (!result.destination) return;
+
+    const { source, destination, draggableId } = result;
+
+    if (source.droppableId === destination.droppableId) {
+      // Reordering within the same list
+      const listType = source.droppableId as 'goals' | 'completedGoals';
+      const items = listType === 'goals' ? Array.from(goals) : Array.from(completedGoals);
+      const [reorderedItem] = items.splice(source.index, 1);
+      items.splice(destination.index, 0, reorderedItem);
+
+      if (listType === 'goals') {
+        setGoals(items);
+      } else {
+        setCompletedGoals(items);
+      }
+    } 
+    // Note: Moving between 'goals' and 'completedGoals' lists via D&D is not implemented
+    // as it would conflict with the toggleGoal completion logic.
+  };
 
   const renderThemeToggle = () => {
     if (!isMounted) return <div className="h-5 w-5 animate-pulse bg-muted rounded-full" />; 
@@ -435,104 +430,113 @@ export default function Home() {
   const canRestoreHourlyData = !!backedUpStudyMinutesPerHour && lastBackupDate === new Date().toDateString() && studyMinutesPerHour.every(m => m === 0);
 
 
+  if (!isMounted) { // Prevents hydration errors with DragDropContext
+    return (
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300 items-center justify-center">
+        <p className="text-lg text-muted-foreground">Loading Goalscape...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300">
-      <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
-        <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
-          <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
-        </h1>
-        <div className="flex items-center gap-2">
-            <TitleInfoPopover />
-            <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
-               {renderThemeToggle()}
-            </Button>
+    <DragDropContext onDragEnd={handleOnDragEnd}>
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300">
+        <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
+            <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
+          </h1>
+          <div className="flex items-center gap-2">
+              <TitleInfoPopover />
+              <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                {renderThemeToggle()}
+              </Button>
+          </div>
+        </header>
+
+        <Card className="mb-6 md:mb-8 shadow-xl border-l-4 border-accent transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+          <CardContent className="p-5 text-center text-card-foreground">
+            {isLoadingQuote ? ( <p className="italic text-muted-foreground animate-pulse">Fetching inspiration...</p> )
+            : motivationalQuote ? ( <> <p className="italic text-xl mb-1 font-semibold text-shadow-sm">"{motivationalQuote.text}"</p> {motivationalQuote.author && ( <p className="text-md text-muted-foreground font-bold">- {motivationalQuote.author}</p> )} </> )
+            : ( <p className="italic text-muted-foreground">Could not load quote.</p> )}
+          </CardContent>
+        </Card>
+
+        <AddGoalForm onAddGoal={addGoal} />
+
+        <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+            <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
+              <CardContent>
+                <Timer 
+                  onTick={handleTimerTick} 
+                  onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
+                  onStateChange={handleTimerStateChange} 
+                />
+              </CardContent>
+            </Card>
+            <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+                <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
+                <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
+              </Card>
+          </div>
+
+          <div className="my-6 md:my-8"> <WakeUpTimer isStudyActive={isStudyActive} /> </div>
+
+          <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
+
+        <div className="mt-6 md:mt-8 p-5 bg-card rounded-xl shadow-xl border border-border/50">
+            <h2 className="text-xl font-semibold mb-4 text-card-foreground flex items-center gap-2"><Award className="h-6 w-6 text-accent animate-pulse-glow" /> Overall Quest Progress</h2>
+            <div className="flex items-center gap-4">
+              <Progress value={progress} className="w-full h-5 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(progress),  boxShadow: `0 0 10px ${getProgressBarColor(progress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
+              <span className="text-xl font-bold text-primary tabular-nums text-shadow-sm">{progress}%</span>
+            </div>
         </div>
-      </header>
 
-      <Card className="mb-6 md:mb-8 shadow-xl border-l-4 border-accent transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-        <CardContent className="p-5 text-center text-card-foreground">
-          {isLoadingQuote ? ( <p className="italic text-muted-foreground animate-pulse">Fetching inspiration...</p> )
-           : motivationalQuote ? ( <> <p className="italic text-xl mb-1 font-semibold text-shadow-sm">"{motivationalQuote.text}"</p> {motivationalQuote.author && ( <p className="text-md text-muted-foreground font-bold">- {motivationalQuote.author}</p> )} </> )
-           : ( <p className="italic text-muted-foreground">Could not load quote.</p> )}
-        </CardContent>
-      </Card>
-
-      <AddGoalForm onAddGoal={addGoal} />
-
-       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-          <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
-            <CardContent>
-              <Timer 
-                onTick={handleTimerTick} 
-                onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
-                onStateChange={handleTimerStateChange} 
-              />
+          <Card className="shadow-xl border-l-4 border-[hsl(var(--warning))] transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] mt-6 md:mt-8 rounded-xl card-interactive-hover">
+            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Target className="h-7 w-7 text-[hsl(var(--warning))] animate-pulse-glow" /> Daily Study Goal</CardTitle></CardHeader>
+            <CardContent className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
+                <Label htmlFor="goal-study-time-input" className="whitespace-nowrap text-sm font-medium text-muted-foreground">Set Goal (minutes):</Label>
+                <Input id="goal-study-time-input" type="number" value={dailyGoalStudyTime} onChange={(e) => setDailyGoalStudyTime(Math.max(0, parseInt(e.target.value, 10) || 0))} className="w-full sm:w-28 h-10 bg-input/70 rounded-lg shadow-inner border-border/70 text-center font-semibold text-lg" min="0" aria-label="Set daily study goal in minutes" />
+                <Button onClick={handleResetDailyStudyGoal} variant="outline" size="icon" className="rounded-full h-10 w-10 shadow-md hover:bg-muted/30 transform hover:scale-110 hover:rotate-12 transition-all duration-200" aria-label="Reset daily study goal"><RefreshCcw className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" /></Button>
+              </div>
+              <div className="flex items-center gap-3 pt-2">
+                  <Progress value={studyTimeProgress} className="w-full h-4 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(studyTimeProgress), boxShadow: `0 0 8px ${getProgressBarColor(studyTimeProgress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
+                  <span className="text-md font-bold text-[hsl(var(--warning))] tabular-nums whitespace-nowrap text-shadow-sm">{studyTimeProgress}%</span>
+              </div>
+              <p className="text-sm text-muted-foreground text-center font-medium">Achieved Today: <span className="font-bold text-foreground">{formatMilliseconds(achievedStudyTimeTodayMs, true)}</span> / <span className="font-bold text-foreground">{formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}</span></p>
             </CardContent>
           </Card>
-          <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
-              <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
-            </Card>
+
+          <HourlyActivityBar 
+              studyMinutesPerHour={studyMinutesPerHour} 
+              canRestore={canRestoreHourlyData}
+              onRestore={handleRestoreHourlyData}
+          />
+
+        <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
+            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
+            <CardContent className="pt-2">
+              <GoalList goals={goals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'today')} onEditGoal={(id, updates) => editGoal(id, updates, 'today')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="today" listId="goals" />
+              {goals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No active quests. Embark on a new challenge!</p> )}
+            </CardContent>
+          </Card>
+          <Card className="shadow-xl border-l-4 border-success transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
+            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><CheckCircle className="h-6 w-6 text-success" /> Completed Quests</CardTitle></CardHeader>
+            <CardContent className="pt-2">
+              <GoalList goals={completedGoals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'completed')} onEditGoal={(id, updates) => editGoal(id, updates, 'completed')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="completed" listId="completedGoals" />
+              {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
+            </CardContent>
+          </Card>
         </div>
 
-        <div className="my-6 md:my-8"> <WakeUpTimer isStudyActive={isStudyActive} /> </div>
-
-        <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
-
-       <div className="mt-6 md:mt-8 p-5 bg-card rounded-xl shadow-xl border border-border/50">
-           <h2 className="text-xl font-semibold mb-4 text-card-foreground flex items-center gap-2"><Award className="h-6 w-6 text-accent animate-pulse-glow" /> Overall Quest Progress</h2>
-           <div className="flex items-center gap-4">
-             <Progress value={progress} className="w-full h-5 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(progress),  boxShadow: `0 0 10px ${getProgressBarColor(progress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
-             <span className="text-xl font-bold text-primary tabular-nums text-shadow-sm">{progress}%</span>
-           </div>
-       </div>
-
-        <Card className="shadow-xl border-l-4 border-[hsl(var(--warning))] transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] mt-6 md:mt-8 rounded-xl card-interactive-hover">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Target className="h-7 w-7 text-[hsl(var(--warning))] animate-pulse-glow" /> Daily Study Goal</CardTitle></CardHeader>
-          <CardContent className="space-y-4 pt-2">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-              <Label htmlFor="goal-study-time-input" className="whitespace-nowrap text-sm font-medium text-muted-foreground">Set Goal (minutes):</Label>
-              <Input id="goal-study-time-input" type="number" value={dailyGoalStudyTime} onChange={(e) => setDailyGoalStudyTime(Math.max(0, parseInt(e.target.value, 10) || 0))} className="w-full sm:w-28 h-10 bg-input/70 rounded-lg shadow-inner border-border/70 text-center font-semibold text-lg" min="0" aria-label="Set daily study goal in minutes" />
-              <Button onClick={handleResetDailyStudyGoal} variant="outline" size="icon" className="rounded-full h-10 w-10 shadow-md hover:bg-muted/30 transform hover:scale-110 hover:rotate-12 transition-all duration-200" aria-label="Reset daily study goal"><RefreshCcw className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" /></Button>
-            </div>
-            <div className="flex items-center gap-3 pt-2">
-                <Progress value={studyTimeProgress} className="w-full h-4 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(studyTimeProgress), boxShadow: `0 0 8px ${getProgressBarColor(studyTimeProgress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
-                <span className="text-md font-bold text-[hsl(var(--warning))] tabular-nums whitespace-nowrap text-shadow-sm">{studyTimeProgress}%</span>
-            </div>
-            <p className="text-sm text-muted-foreground text-center font-medium">Achieved Today: <span className="font-bold text-foreground">{formatMilliseconds(achievedStudyTimeTodayMs, true)}</span> / <span className="font-bold text-foreground">{formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}</span></p>
-          </CardContent>
-        </Card>
-
-        <HourlyActivityBar 
-            studyMinutesPerHour={studyMinutesPerHour} 
-            canRestore={canRestoreHourlyData}
-            onRestore={handleRestoreHourlyData}
-        />
-
-
-      <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-        <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
-          <CardContent className="pt-2">
-            <GoalList goals={goals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'today')} onEditGoal={(id, text, time) => editGoal(id, text, time, 'today')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="today" />
-            {goals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No active quests. Embark on a new challenge!</p> )}
-          </CardContent>
-        </Card>
-        <Card className="shadow-xl border-l-4 border-success transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><CheckCircle className="h-6 w-6 text-success" /> Completed Quests</CardTitle></CardHeader>
-          <CardContent className="pt-2">
-            <GoalList goals={completedGoals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'completed')} onEditGoal={(id, text, time) => editGoal(id, text, time, 'completed')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="completed" />
-            {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
-          </CardContent>
-        </Card>
+        <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
+        <style jsx global>{`
+          .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
+          .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
+        `}</style>
       </div>
-
-       <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
-       <style jsx global>{`
-         .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
-         .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
-       `}</style>
-    </div>
+    </DragDropContext>
   );
 }

@@ -1,9 +1,11 @@
 
+export type GoalPriority = 'low' | 'medium' | 'high';
+
 export interface Subtask {
   id: string;
   text: string;
   completed: boolean;
-  approximateTimeMs?: number; // Added approximate time in milliseconds
+  approximateTimeMs?: number; 
 }
 
 export interface Goal {
@@ -12,4 +14,5 @@ export interface Goal {
   completed: boolean;
   subtasks?: Subtask[];
   approximateTimeMs?: number;
+  priority?: GoalPriority;
 }
