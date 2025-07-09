@@ -1,4 +1,3 @@
-
 // src/components/ADHD-checkpoint-timer.tsx
 'use client';
 
@@ -14,6 +13,9 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 const formatTime = (seconds: number): string => {
+  if (isNaN(seconds) || seconds < 0) {
+    return '00:00';
+  }
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = seconds % 60;
   return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
@@ -87,62 +89,61 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
   useEffect(() => {
     setIsMounted(true);
-    if (typeof window !== 'undefined') {
-        const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
-        let loadedState: ADHDTimerState | null = null;
-        if (storedTimerState) { 
-          try { 
-            loadedState = JSON.parse(storedTimerState); 
-          } catch { 
-            localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); 
-          }
-        }
+    if (typeof window === 'undefined') return;
 
-        if (loadedState) {
-            setTotalMinutes(loadedState.totalMinutes);
-            setCheckpointMinutes(loadedState.checkpointMinutes);
-            setLastNotifiedCheckpoint(loadedState.lastNotifiedCheckpoint);
-            
-            if (loadedState.isActive && loadedState.targetEndTime) {
-                const now = Date.now();
-                const remainingMs = loadedState.targetEndTime - now;
-                
-                if (remainingMs > 0) {
-                    const expectedSecondsRemaining = Math.round(remainingMs / 1000);
-                    const secondsElapsedWhileClosed = loadedState.secondsRemaining - expectedSecondsRemaining;
-                    const catchUpMs = secondsElapsedWhileClosed * 1000;
-
-                    if (catchUpMs > 0) {
-                        onTick?.(catchUpMs);
-                    }
-
-                    setSecondsRemaining(expectedSecondsRemaining);
-                    setTargetEndTime(loadedState.targetEndTime);
-                    setIsActive(true);
-                    onStateChange?.(true);
-                } else {
-                    const remainingDurationMsWhenSaved = loadedState.secondsRemaining * 1000;
-                    if(remainingDurationMsWhenSaved > 0) onTick?.(remainingDurationMsWhenSaved);
-                    
-                    const totalDurationMs = loadedState.totalMinutes * 60 * 1000;
-                    onSessionEnd?.(totalDurationMs);
-                    
-                    resetTimerLogic(false, false, false); 
-                }
-            } else {
-                 setSecondsRemaining(loadedState.secondsRemaining);
-                 setIsActive(false);
-            }
-        }
-        
-        try {
-            audioRef.current = new Audio('/sounds/victory.mp3');
-            audioRef.current.preload = 'auto';
-        } catch (error) { console.error("Failed to initialize Audio:", error); }
+    const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
+    let loadedState: ADHDTimerState | null = null;
+    if (storedTimerState) { 
+      try { loadedState = JSON.parse(storedTimerState); } catch { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
     }
-     return () => {
-        if (timerRef.current) clearInterval(timerRef.current);
-     };
+
+    if (loadedState) {
+        const loadedTotalMins = loadedState.totalMinutes || 60;
+        setTotalMinutes(loadedTotalMins);
+        setCheckpointMinutes(loadedState.checkpointMinutes || 15);
+        setLastNotifiedCheckpoint(loadedState.lastNotifiedCheckpoint || 0);
+        
+        if (loadedState.isActive && loadedState.targetEndTime) {
+            const now = Date.now();
+            const remainingMs = loadedState.targetEndTime - now;
+            
+            if (remainingMs > 0) {
+                const expectedSecondsRemaining = Math.round(remainingMs / 1000);
+                // Ensure loadedState.secondsRemaining is a number before calculation
+                const previousSecondsRemaining = typeof loadedState.secondsRemaining === 'number' ? loadedState.secondsRemaining : (loadedTotalMins * 60);
+                const secondsElapsedWhileClosed = previousSecondsRemaining - expectedSecondsRemaining;
+                const catchUpMs = secondsElapsedWhileClosed * 1000;
+
+                if (catchUpMs > 0) onTick?.(catchUpMs);
+
+                setSecondsRemaining(expectedSecondsRemaining);
+                setTargetEndTime(loadedState.targetEndTime);
+                setIsActive(true);
+                onStateChange?.(true);
+            } else {
+                const remainingDurationMsWhenSaved = typeof loadedState.secondsRemaining === 'number' ? loadedState.secondsRemaining * 1000 : 0;
+                if(remainingDurationMsWhenSaved > 0) onTick?.(remainingDurationMsWhenSaved);
+                
+                const totalDurationMs = loadedTotalMins * 60 * 1000;
+                onSessionEnd?.(totalDurationMs);
+                
+                resetTimerLogic(false, false, false);
+            }
+        } else {
+             const initialSeconds = typeof loadedState.secondsRemaining === 'number' && !isNaN(loadedState.secondsRemaining)
+                ? loadedState.secondsRemaining
+                : loadedTotalMins * 60;
+             setSecondsRemaining(initialSeconds);
+             setIsActive(false);
+        }
+    }
+    
+    try {
+        audioRef.current = new Audio('/sounds/victory.mp3');
+        audioRef.current.preload = 'auto';
+    } catch (error) { console.error("Failed to initialize Audio:", error); }
+
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -213,11 +214,8 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
   const handleResetClick = () => {
     const wasActive = isActive;
-    if (wasActive && elapsedSeconds > 0) {
-        onTick?.(elapsedSeconds * 1000);
-    }
+    // Abandoned sessions shouldn't count towards study time.
     resetTimerLogic(false, true, wasActive);
-    setSecondsRemaining(totalMinutes * 60);
   };
 
   const handleTotalTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
