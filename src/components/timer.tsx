@@ -29,6 +29,8 @@ interface PauseEntry {
     reason: string;
 }
 
+type ProductivityMode = 'guilt' | 'motivational';
+
 const formatTime = (seconds: number): string => {
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = seconds % 60;
@@ -45,7 +47,6 @@ const interpolateColor = (progressRatio: number): string => {
 
 const LOCAL_STORAGE_SESSION_COUNT_KEY = 'timerSessionCount';
 const LOCAL_STORAGE_PAUSE_HISTORY_KEY = 'timerPauseHistory';
-const LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY = 'timerInstantFocusMode';
 const LOCAL_STORAGE_TIMER_STATE = 'timerState';
 
 interface TimerState {
@@ -67,12 +68,13 @@ const GUILT_QUESTIONS = [
 const GUILT_QUESTION_COOLDOWN_SECONDS = 10;
 
 interface TimerProps {
+  productivityMode: ProductivityMode;
   onTick?: (elapsedMsThisTick: number) => void;
   onSessionEnd?: (sessionDurationMs: number) => void;
   onStateChange?: (isActive: boolean) => void;
 }
 
-export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
+export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }: TimerProps) {
   const [initialMinutes, setInitialMinutes] = useState<number>(25);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(initialMinutes * 60);
   const [isActive, setIsActive] = useState<boolean>(false);
@@ -86,7 +88,6 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
 
-  const [instantFocusModeEnabled, setInstantFocusModeEnabled] = useState<boolean>(false);
   const [showGuiltDialog, setShowGuiltDialog] = useState<boolean>(false);
   const [currentGuiltQuestionIndex, setCurrentGuiltQuestionIndex] = useState<number>(0);
   const [isGuiltActionDisabled, setIsGuiltActionDisabled] = useState<boolean>(false);
@@ -107,8 +108,6 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
         if (storedCount) setSessionCount(parseInt(storedCount, 10));
         const storedHistory = localStorage.getItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY);
         if (storedHistory) { try { const ph = JSON.parse(storedHistory); if (Array.isArray(ph)) setPauseHistory(ph); } catch { localStorage.removeItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY); } }
-        const storedInstantFocusMode = localStorage.getItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY);
-        if (storedInstantFocusMode) setInstantFocusModeEnabled(storedInstantFocusMode === 'true');
 
         const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
         let loadedState: TimerState | null = null;
@@ -178,8 +177,7 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
      localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, sessionCount.toString());
      localStorage.setItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY, JSON.stringify(pauseHistory));
-     localStorage.setItem(LOCAL_STORAGE_INSTANT_FOCUS_MODE_KEY, String(instantFocusModeEnabled));
-  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, instantFocusModeEnabled, pauseStartTime]);
+  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, pauseStartTime]);
 
   useEffect(() => { if (isMounted) { onStateChange?.(isActive); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -196,13 +194,17 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
         onSessionEnd?.(initialMinutes * 60 * 1000);
         setSessionCount((prevCount) => prevCount + 1);
        if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
-       toast({ title: "✨ Focus Zone Complete! ✨", description: (<span className="flex items-center gap-1">Quest accomplished! <BadgePercent className="inline-block h-4 w-4 text-accent" /> +1 Focus Point.</span>), variant: "default" });
+       toast({
+         title: productivityMode === 'guilt' ? "🛑 Session Over." : "✨ Focus Zone Complete! ✨",
+         description: (<span className="flex items-center gap-1">{productivityMode === 'guilt' ? "Don't get complacent. Start the next one." : "Quest accomplished! +1 Focus Point."}<BadgePercent className="inline-block h-4 w-4 text-accent" /></span>),
+         variant: productivityMode === 'guilt' ? "destructive" : "default"
+       });
     }
     setSecondsRemaining(initialMinutes * 60);
     setProgress(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange]);
+  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode]);
 
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
@@ -271,8 +273,13 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
   const handleToggleTimerClick = () => {
     if (initialMinutes <= 0 && !isActive) return;
     if (isActive) {
-        if (instantFocusModeEnabled) { setCurrentGuiltQuestionIndex(0); setShowGuiltDialog(true); } // This will trigger the useEffect for cooldown
-        else { setShowPauseDialog(true); }
+        if (productivityMode === 'guilt') { 
+            setCurrentGuiltQuestionIndex(0); 
+            setShowGuiltDialog(true);
+        }
+        else { 
+            setShowPauseDialog(true); 
+        }
     } else {
         if (secondsRemaining <= 0) {
              resetTimerLogic(false, false);
@@ -396,14 +403,6 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
           </PopoverContent>
         </Popover>
       </div>
-      <div className="w-full flex justify-center px-2">
-        <Button
-          onClick={() => { const newModeState = !instantFocusModeEnabled; setInstantFocusModeEnabled(newModeState); toast({ title: `Instant Focus Mode ${newModeState ? 'Activated' : 'Deactivated'}!`, description: newModeState ? 'Pausing will now require challenge questions.' : 'Pausing is now less restrictive.', variant: "default", }); }}
-          variant={instantFocusModeEnabled ? 'destructive' : 'outline'}
-          className="w-full max-w-sm py-2.5 shadow-md hover:opacity-90 transition-opacity text-sm font-semibold" aria-pressed={instantFocusModeEnabled} >
-          {instantFocusModeEnabled ? <ShieldAlert className="h-5 w-5 mr-2" /> : <RadioTower className="h-5 w-5 mr-2" />} Instant Focus: {instantFocusModeEnabled ? 'ON' : 'OFF'}
-        </Button>
-      </div>
        <div className="text-center text-sm font-medium text-destructive animate-pulse mt-3 h-5">
          {!isActive && pauseStartTime !== null && secondsRemaining > 0 && (
             `Paused for: ${formatMilliseconds(displayPauseDurationMs, true)}`
@@ -413,8 +412,14 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
         <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-warning font-bold text-xl"><AlertCircle className="h-6 w-6 animate-pulse-glow" /> Pause Focus Zone?</AlertDialogTitle>
-            <AlertDialogDescription className="text-muted-foreground pt-1">Taking a break? Briefly note why (optional). Your focus quest awaits your return!</AlertDialogDescription>
+            <AlertDialogTitle className="flex items-center gap-2 text-warning font-bold text-xl"><AlertCircle className="h-6 w-6 animate-pulse-glow" /> 
+              {productivityMode === 'guilt' ? "Pause Focus Zone? Don't lose momentum." : "Taking a break?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground pt-1">
+                {productivityMode === 'guilt'
+                    ? "Your goals are waiting for your return. Briefly note why you're stopping."
+                    : "A short break can help you come back stronger. It's okay to rest."}
+            </AlertDialogDescription>
           </AlertDialogHeader>
            <div className="py-2.5">
                 <Label htmlFor="pause-reason" className="sr-only">Pause Reason</Label>
@@ -427,7 +432,7 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {instantFocusModeEnabled && GUILT_QUESTIONS[currentGuiltQuestionIndex] && (
+      {GUILT_QUESTIONS[currentGuiltQuestionIndex] && (
         <AlertDialog open={showGuiltDialog} onOpenChange={(open) => { if(!open) handleCancelGuiltPause(); else setShowGuiltDialog(true); }}>
             <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
                 <AlertDialogHeader>

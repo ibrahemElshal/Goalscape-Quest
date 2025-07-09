@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2 } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -27,6 +27,7 @@ import { TitleInfoPopover } from '@/components/title-info-popover';
 import { WakeUpTimer } from '@/components/wake-up-timer';
 import { HourlyActivityBar } from '@/components/hourly-activity-bar';
 import { DragDropContext, type DropResult } from 'react-beautiful-dnd';
+import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -41,9 +42,11 @@ const LOCAL_STORAGE_HOURLY_STUDY_DATA = 'goalscapeHourlyStudyData';
 const LOCAL_STORAGE_HOURLY_STUDY_DATE = 'goalscapeHourlyStudyDate';
 const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA = 'goalscapeBackedUpHourlyStudyData';
 const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE = 'goalscapeBackedUpHourlyStudyDate';
+const LOCAL_STORAGE_PRODUCTIVITY_MODE = 'goalscapeProductivityMode';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
+type ProductivityMode = 'guilt' | 'motivational';
 
 
 export default function Home() {
@@ -75,6 +78,9 @@ export default function Home() {
   const [backedUpStudyMinutesPerHour, setBackedUpStudyMinutesPerHour] = useState<number[] | null>(null);
   const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
 
+  const [productivityMode, setProductivityMode] = useState<ProductivityMode>('motivational');
+
+
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
     let totalItems = 0; let completedItems = 0;
     [...currentGoals, ...currentCompletedGoals].forEach(goal => {
@@ -85,10 +91,10 @@ export default function Home() {
     setProgress(newProgress);
   }, []);
 
-  const fetchQuote = useCallback(async () => {
+  const fetchQuote = useCallback(async (mode: ProductivityMode) => {
     setIsLoadingQuote(true);
     try {
-      const result = await generateMotivationalQuote({}); const quote = result?.quote;
+      const result = await generateMotivationalQuote({ mode }); const quote = result?.quote;
       if (quote) { setMotivationalQuote(quote); if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_QUOTE, JSON.stringify(quote)); localStorage.setItem(LOCAL_STORAGE_QUOTE_DATE, new Date().toDateString()); } }
       else { throw new Error("No quote returned"); }
     } catch (error) { console.error('Error fetching quote:', error); setMotivationalQuote({ text: 'Keep pushing forward!', author: 'Goalscape' }); }
@@ -148,9 +154,13 @@ export default function Home() {
         setLastBackupDate(null);
     }
 
+    const storedMode = localStorage.getItem(LOCAL_STORAGE_PRODUCTIVITY_MODE);
+    const initialMode = storedMode === 'guilt' || storedMode === 'motivational' ? storedMode : 'motivational';
+    setProductivityMode(initialMode);
+
     const storedQuote = localStorage.getItem(LOCAL_STORAGE_QUOTE); const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
     let parsedQuote: Quote | null = null; try { if (storedQuote && storedQuoteDate === today) parsedQuote = JSON.parse(storedQuote); } catch (error) { console.error("Error parsing quote:", error); }
-    if (parsedQuote) { setMotivationalQuote(parsedQuote); setIsLoadingQuote(false); } else { fetchQuote(); }
+    if (parsedQuote) { setMotivationalQuote(parsedQuote); setIsLoadingQuote(false); } else { fetchQuote(initialMode); }
     
     const storedTotalTime = localStorage.getItem(LOCAL_STORAGE_TOTAL_STUDY_TIME); const storedBadges = localStorage.getItem(LOCAL_STORAGE_EARNED_BADGES);
     let loadedTotalTime = 0; let loadedBadges: EarnedBadge[] = [];
@@ -162,6 +172,19 @@ export default function Home() {
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
   }, [isMounted, fetchQuote, updateProgress]); 
+
+  // Effect to save productivity mode
+  useEffect(() => {
+      if (!isMounted || typeof window === 'undefined') return;
+      localStorage.setItem(LOCAL_STORAGE_PRODUCTIVITY_MODE, productivityMode);
+  }, [productivityMode, isMounted]);
+
+  // Effect to re-fetch quote when mode changes
+  useEffect(() => {
+      if (!isMounted) return;
+      fetchQuote(productivityMode);
+  }, [productivityMode, isMounted, fetchQuote]);
+
 
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
@@ -444,12 +467,31 @@ export default function Home() {
           <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
             <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
           </h1>
-          <div className="flex items-center gap-2">
-              <TitleInfoPopover />
-              <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
-                {renderThemeToggle()}
-              </Button>
-          </div>
+          <TooltipProvider>
+            <div className="flex items-center gap-1 md:gap-2">
+                <TitleInfoPopover />
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                         <Button variant="ghost" size="icon" onClick={() => setProductivityMode(prev => prev === 'guilt' ? 'motivational' : 'guilt')} aria-label="Toggle productivity mode" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                           {productivityMode === 'guilt' ? <Flame className="h-5 w-5 text-destructive" /> : <Heart className="h-5 w-5 text-pink-500" />}
+                         </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>Switch to {productivityMode === 'guilt' ? 'Supportive' : 'Tough Love'} Mode</p>
+                    </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                         <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                           {renderThemeToggle()}
+                         </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>Toggle Theme</p>
+                    </TooltipContent>
+                </Tooltip>
+            </div>
+          </TooltipProvider>
         </header>
 
         <Card className="mb-6 md:mb-8 shadow-xl border-l-4 border-accent transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
@@ -467,6 +509,7 @@ export default function Home() {
               <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
               <CardContent>
                 <Timer 
+                  productivityMode={productivityMode}
                   onTick={handleTimerTick} 
                   onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
                   onStateChange={handleTimerStateChange} 
