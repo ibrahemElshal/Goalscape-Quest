@@ -34,7 +34,8 @@ interface ADHDTimerState {
     checkpointMinutes: number;
     isActive: boolean;
     lastNotifiedCheckpoint: number;
-    targetEndTime?: number; // Time when the timer is supposed to finish
+    targetEndTime?: number;
+    secondsRemaining: number; // The number of seconds left when state was saved
 }
 
 interface ADHDCheckpointTimerProps {
@@ -90,7 +91,13 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     if (typeof window !== 'undefined') {
         const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
         let loadedState: ADHDTimerState | null = null;
-        if (storedTimerState) { try { loadedState = JSON.parse(storedTimerState); } catch { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }}
+        if (storedTimerState) { 
+          try { 
+            loadedState = JSON.parse(storedTimerState); 
+          } catch { 
+            localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); 
+          }
+        }
 
         if (loadedState) {
             setTotalMinutes(loadedState.totalMinutes);
@@ -102,38 +109,32 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
                 const remainingMs = loadedState.targetEndTime - now;
                 
                 if (remainingMs > 0) {
-                    const sessionDurationMs = loadedState.totalMinutes * 60 * 1000;
-                    const elapsedMsWhenSaved = sessionDurationMs - (loadedState.targetEndTime - now + remainingMs); // A bit complex, let's simplify
-                    const alreadyElapsedMs = sessionDurationMs - (loadedState.targetEndTime - (loadedState.targetEndTime - (loadedState.totalMinutes*60*1000)));
-
-                    // Calculate time elapsed while the page was closed
                     const expectedSecondsRemaining = Math.round(remainingMs / 1000);
-                    const savedSecondsRemaining = Math.round((loadedState.targetEndTime - (now - (Date.now() - loadedState.targetEndTime))) / 1000);
-                    const secondsToCatchUp = Math.round((loadedState.totalMinutes*60) - (remainingMs/1000)) - ((loadedState.totalMinutes*60) - loadedState.secondsRemaining);
-                    const timeSinceLastSave = (loadedState.totalMinutes * 60) - (remainingMs / 1000) - elapsedSeconds;
+                    // Time elapsed while the page was closed
+                    const secondsElapsedWhileClosed = loadedState.secondsRemaining - expectedSecondsRemaining;
+                    const catchUpMs = secondsElapsedWhileClosed * 1000;
 
-
-                    const previouslyElapsedSeconds = loadedState.totalMinutes * 60 - loadedState.secondsRemaining;
-                    const currentlyElapsedSeconds = loadedState.totalMinutes * 60 - expectedSecondsRemaining;
-                    const catchUpMs = (currentlyElapsedSeconds - previouslyElapsedSeconds) * 1000;
-
+                    if (catchUpMs > 0) {
+                        onTick?.(catchUpMs);
+                    }
 
                     setSecondsRemaining(expectedSecondsRemaining);
                     setTargetEndTime(loadedState.targetEndTime);
                     setIsActive(true);
                     onStateChange?.(true);
-                    if (catchUpMs > 0) {
-                        onTick?.(catchUpMs);
-                    }
                 } else {
                     // Timer finished while tab was closed.
-                    const sessionDurationMs = loadedState.totalMinutes * 60 * 1000;
-                    const timeToFinishMs = sessionDurationMs - (loadedState.totalMinutes * 60 * 1000 - loadedState.secondsRemaining*1000);
-                    if(timeToFinishMs>0) onTick?.(loadedState.secondsRemaining*1000);
-                    resetTimerLogic(true, false);
+                    const remainingDurationMsWhenSaved = loadedState.secondsRemaining * 1000;
+                    if(remainingDurationMsWhenSaved > 0) onTick?.(remainingDurationMsWhenSaved);
+                    
+                    const totalDurationMs = loadedState.totalMinutes * 60 * 1000;
+                    onSessionEnd?.(totalDurationMs);
+                    
+                    // Reset the timer, but don't log completion again or notify state change yet, as it's handled on load.
+                    resetTimerLogic(false, false); 
                 }
             } else {
-                 setSecondsRemaining(loadedState.totalMinutes * 60);
+                 setSecondsRemaining(loadedState.secondsRemaining);
                  setIsActive(false);
             }
         }
@@ -157,9 +158,10 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
         isActive,
         lastNotifiedCheckpoint,
         targetEndTime: targetEndTime ?? undefined,
+        secondsRemaining,
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
-  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime]);
+  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime, secondsRemaining]);
 
   useEffect(() => {
     onStateChange?.(isActive);
@@ -215,8 +217,11 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
   const handleResetClick = () => {
     const wasActive = isActive;
-    // Log the session time that has passed so far if it was active
-    resetTimerLogic(wasActive && elapsedSeconds > 0, true); 
+    // Log the time that has passed so far if it was active
+    if (wasActive && elapsedSeconds > 0) {
+        onTick?.(elapsedSeconds * 1000);
+    }
+    resetTimerLogic(false, true); // Don't log a session completion on manual reset
     setSecondsRemaining(totalMinutes * 60);
   };
 
