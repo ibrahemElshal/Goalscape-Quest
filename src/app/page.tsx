@@ -521,6 +521,11 @@ export default function Home() {
     // Note: Moving between 'goals' and 'completedGoals' lists via D&D is not implemented
     // as it would conflict with the toggleGoal completion logic.
   };
+  
+  const handleTimerSessionEnd = useCallback((duration: number) => {
+    handleSessionGamification(duration, 'timer');
+  }, [handleSessionGamification]);
+
 
   const renderThemeToggle = () => {
     if (!isMounted) return <div className="h-5 w-5 animate-pulse bg-muted rounded-full" />; 
@@ -597,7 +602,7 @@ export default function Home() {
                 <Timer 
                   productivityMode={productivityMode}
                   onTick={handleTimerTick} 
-                  onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
+                  onSessionEnd={handleTimerSessionEnd} 
                   onStateChange={handleTimerStateChange} 
                 />
               </CardContent>
@@ -611,7 +616,7 @@ export default function Home() {
           <div className="my-6 md:my-8">
              <ADHDCheckpointTimer 
                 onTick={handleTimerTick} 
-                onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
+                onSessionEnd={handleTimerSessionEnd} 
                 onStateChange={handleADHDTimerStateChange}
              />
           </div>
