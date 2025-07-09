@@ -79,6 +79,10 @@ export default function Home() {
   const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
 
   const [productivityMode, setProductivityMode] = useState<ProductivityMode>('motivational');
+  const [firstWakeUpTime, setFirstWakeUpTime] = useState<number | null>(null);
+  const [wakeUpLastTickTime, setWakeUpLastTickTime] = useState<number | null>(null);
+  const [accumulatedStudiedMs, setAccumulatedStudiedMs] = useState<number>(0);
+  const [accumulatedWastedMs, setAccumulatedWastedMs] = useState<number>(0);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -171,7 +175,7 @@ export default function Home() {
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
-  }, [isMounted, fetchQuote, updateProgress]); 
+  }, [isMounted, updateProgress, fetchQuote]); 
 
   // Effect to save productivity mode
   useEffect(() => {
@@ -203,6 +207,51 @@ export default function Home() {
       localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     }
   }, [backedUpStudyMinutesPerHour, lastBackupDate, isMounted]);
+
+  // Effect for dynamic background brightness based on productivity
+  useEffect(() => {
+    if (!isMounted) return;
+
+    if (!firstWakeUpTime) {
+      document.documentElement.style.removeProperty('--background');
+      document.documentElement.style.removeProperty('--secondary');
+      document.documentElement.style.removeProperty('--card');
+      return;
+    }
+
+    const totalTime = accumulatedStudiedMs + accumulatedWastedMs;
+    if (totalTime < 1000) return; // Wait for some data to avoid instant flashes
+
+    const productivityRatio = Math.min(1, Math.max(0, accumulatedStudiedMs / totalTime));
+
+    const isDark = theme === 'dark';
+
+    const lerp = (min: number, max: number, ratio: number) => min + (max - min) * ratio;
+
+    const bgConfig = isDark 
+      ? { h: 222, s: { min: 30, max: 45 }, l: { min: 8, max: 15 } }
+      : { h: 220, s: { min: 15, max: 25 }, l: { min: 92, max: 100 } };
+    
+    const secConfig = isDark
+      ? { h: 222, s: { min: 20, max: 35 }, l: { min: 20, max: 30 } }
+      : { h: 220, s: { min: 8, max: 15 }, l: { min: 88, max: 94 } };
+      
+    const cardConfig = isDark
+      ? { h: 222, s: { min: 30, max: 40 }, l: { min: 14, max: 20 } }
+      : { h: 0, s: { min: 0, max: 0 }, l: { min: 97, max: 100 } };
+
+    const calculateHsl = (config: typeof bgConfig) => {
+      const s = lerp(config.s.min, config.s.max, productivityRatio);
+      const l = lerp(config.l.min, config.l.max, productivityRatio);
+      return `${config.h} ${s}% ${l}%`;
+    };
+
+    document.documentElement.style.setProperty('--background', calculateHsl(bgConfig));
+    document.documentElement.style.setProperty('--secondary', calculateHsl(secConfig));
+    document.documentElement.style.setProperty('--card', calculateHsl(cardConfig));
+
+  }, [accumulatedStudiedMs, accumulatedWastedMs, firstWakeUpTime, theme, isMounted]);
+
 
   const addGoal = (text: string, approximateTimeMinutes?: number) => {
     const newGoal: Goal = { 
@@ -454,7 +503,7 @@ export default function Home() {
 
   if (!isMounted) { // Prevents hydration errors with DragDropContext
     return (
-      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300 items-center justify-center">
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-[1500ms] ease-out items-center justify-center">
         <p className="text-lg text-muted-foreground">Loading Goalscape...</p>
       </div>
     );
@@ -462,7 +511,7 @@ export default function Home() {
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-colors duration-300">
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-[1500ms] ease-out">
         <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
           <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
             <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
@@ -522,7 +571,17 @@ export default function Home() {
               </Card>
           </div>
 
-          <div className="my-6 md:my-8"> <WakeUpTimer isStudyActive={isStudyActive} /> </div>
+          <div className="my-6 md:my-8">
+            <WakeUpTimer 
+                isStudyActive={isStudyActive}
+                onStateChange={(state) => {
+                    setFirstWakeUpTime(state.firstWakeUpTime);
+                    setWakeUpLastTickTime(state.lastTickTime);
+                    setAccumulatedStudiedMs(state.accumulatedStudiedMs);
+                    setAccumulatedWastedMs(state.accumulatedWastedMs);
+                }}
+             />
+           </div>
 
           <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
 
