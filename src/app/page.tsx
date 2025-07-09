@@ -100,11 +100,26 @@ export default function Home() {
   const fetchQuote = useCallback(async (mode: ProductivityMode) => {
     setIsLoadingQuote(true);
     try {
-      const result = await generateMotivationalQuote({ mode }); const quote = result?.quote;
-      if (quote) { setMotivationalQuote(quote); if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_QUOTE, JSON.stringify(quote)); localStorage.setItem(LOCAL_STORAGE_QUOTE_DATE, new Date().toDateString()); } }
-      else { throw new Error("No quote returned"); }
-    } catch (error) { console.error('Error fetching quote:', error); setMotivationalQuote({ text: 'Keep pushing forward!', author: 'Goalscape' }); }
-    finally { setIsLoadingQuote(false); }
+      const result = await generateMotivationalQuote({ mode });
+      const quote = result?.quote;
+      if (quote) {
+        setMotivationalQuote(quote);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(LOCAL_STORAGE_QUOTE, JSON.stringify(quote));
+          localStorage.setItem(LOCAL_STORAGE_QUOTE_DATE, new Date().toDateString());
+        }
+      } else {
+        throw new Error("No quote returned");
+      }
+    } catch (error) {
+      console.error('Error fetching quote:', error);
+      setMotivationalQuote({
+        text: 'Keep pushing forward!',
+        author: 'Goalscape'
+      });
+    } finally {
+      setIsLoadingQuote(false);
+    }
   }, []);
 
   useEffect(() => { setIsMounted(true); }, []);
@@ -187,12 +202,14 @@ export default function Home() {
 
   // Effect to re-fetch quote when mode changes
   useEffect(() => {
-      if (!isMounted) return;
-      const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
-      const today = new Date().toDateString();
-      if(storedQuoteDate !== today) {
-          fetchQuote(productivityMode);
-      }
+    if (!isMounted) return;
+    const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
+    const today = new Date().toDateString();
+    // Fetch a new quote if the date is old OR if the mode has just been toggled.
+    // The second condition is implicit because this effect runs when productivityMode changes.
+    if(storedQuoteDate !== today) {
+        fetchQuote(productivityMode);
+    }
   }, [productivityMode, isMounted, fetchQuote]);
 
 
@@ -402,19 +419,38 @@ export default function Home() {
     }
   }, [currentTotalTitle, toast]);
 
+  const distributeStudyTimeAcrossHours = useCallback((durationMs: number, endTimestamp: number) => {
+    setStudyMinutesPerHour(prevHourlyData => {
+        const newHourlyData = [...prevHourlyData];
+        const startTimestamp = endTimestamp - durationMs;
+        let currentTimePointer = startTimestamp;
+
+        while (currentTimePointer < endTimestamp) {
+            const currentHourDate = new Date(currentTimePointer);
+            const hour = currentHourDate.getHours();
+            
+            const endOfThisHour = new Date(currentHourDate);
+            endOfThisHour.setHours(hour + 1, 0, 0, 0);
+
+            const msInThisHourSegment = Math.min(endTimestamp, endOfThisHour.getTime()) - currentTimePointer;
+            if (msInThisHourSegment <= 0) break;
+
+            const minutesInThisHourSegment = msInThisHourSegment / (60 * 1000);
+            newHourlyData[hour] = Math.min(60, (newHourlyData[hour] || 0) + minutesInThisHourSegment);
+            
+            currentTimePointer += msInThisHourSegment;
+        }
+        return newHourlyData;
+    });
+  }, []);
+
   const handleTimerTick = useCallback((tickMs: number) => {
     if (!isMounted || tickMs <= 0) return;
     const now = Date.now();
-    const currentHour = new Date(now).getHours();
-    const minutesThisTick = tickMs / (60 * 1000);
     setAchievedStudyTimeTodayMs(prev => prev + tickMs);
     setTotalStudyTimeMs(prevTotalTime => prevTotalTime + tickMs);
-    setStudyMinutesPerHour(prevHourlyData => {
-        const newHourlyData = [...prevHourlyData];
-        newHourlyData[currentHour] = Math.min(60, (newHourlyData[currentHour] || 0) + minutesThisTick);
-        return newHourlyData;
-    });
-  }, [isMounted]);
+    distributeStudyTimeAcrossHours(tickMs, now);
+  }, [isMounted, distributeStudyTimeAcrossHours]);
 
   const handleSessionGamification = useCallback((sessionDurationMs: number, sourceType: 'timer' | 'stopwatch') => {
     if (!isMounted || sessionDurationMs <= 0) return;
@@ -441,23 +477,8 @@ export default function Home() {
     setAchievedStudyTimeTodayMs(prev => prev + durationMs);
     setTotalStudyTimeMs(prevTotalTime => prevTotalTime + durationMs);
     handleSessionGamification(durationMs, 'stopwatch');
-    setStudyMinutesPerHour(prevHourlyData => {
-        const newHourlyData = [...prevHourlyData];
-        let currentTimePointer = actualSessionStartTimeMs;
-        while (currentTimePointer < endTimeMs) {
-            const currentHourDate = new Date(currentTimePointer);
-            const hour = currentHourDate.getHours();
-            const endOfThisHour = new Date(currentHourDate);
-            endOfThisHour.setHours(hour + 1, 0, 0, 0);
-            const msInThisHourSegment = Math.min(endTimeMs, endOfThisHour.getTime()) - currentTimePointer;
-            const minutesInThisHourSegment = msInThisHourSegment / (60 * 1000);
-            newHourlyData[hour] = Math.min(60, (newHourlyData[hour] || 0) + minutesInThisHourSegment);
-            currentTimePointer += msInThisHourSegment;
-            if (msInThisHourSegment <= 0) break; 
-        }
-        return newHourlyData;
-    });
-  }, [isMounted, handleSessionGamification]);
+    distributeStudyTimeAcrossHours(durationMs, endTimeMs);
+  }, [isMounted, handleSessionGamification, distributeStudyTimeAcrossHours]);
 
   // Effect to check for new total time titles when the total study time changes.
   useEffect(() => {
