@@ -11,6 +11,9 @@ export default {
   ],
   theme: {
   	extend: {
+      transitionDuration: {
+        '1500': '1500ms',
+      },
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',

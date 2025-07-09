@@ -536,7 +536,7 @@ export default function Home() {
 
   if (!isMounted) { // Prevents hydration errors with DragDropContext
     return (
-      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-[1500ms] ease-out items-center justify-center">
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out items-center justify-center">
         <p className="text-lg text-muted-foreground">Loading Goalscape...</p>
       </div>
     );
@@ -544,7 +544,7 @@ export default function Home() {
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-[1500ms] ease-out">
+      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out">
         <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
           <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
             <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
