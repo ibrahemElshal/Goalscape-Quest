@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Gamepad2, Clock } from 'lucide-react'; // Added Clock
+import { useSound } from '@/hooks/use-sound';
 
 interface AddGoalFormProps {
   onAddGoal: (text: string, approximateTimeMinutes?: number) => void;
@@ -12,6 +13,7 @@ interface AddGoalFormProps {
 export function AddGoalForm({ onAddGoal }: AddGoalFormProps) {
   const [goalText, setGoalText] = useState('');
   const [approxTime, setApproxTime] = useState('');
+  const playClickSound = useSound('/sounds/click.mp3');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +50,7 @@ export function AddGoalForm({ onAddGoal }: AddGoalFormProps) {
       </div>
       <Button
         type="submit"
+        onClick={playClickSound}
         className="rounded-lg shadow-md bg-gradient-to-r from-primary to-[hsl(var(--primary)_/_0.8)] hover:from-primary/90 hover:to-[hsl(var(--primary)_/_0.7)] text-primary-foreground hover:opacity-95 transition-all duration-200 transform hover:scale-105 active:scale-95 px-4 md:px-6 py-2.5"
         aria-label="Add goal"
         size="lg"
