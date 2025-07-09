@@ -32,7 +32,7 @@ export function GoalList({
   listId,
 }: GoalListProps) {
   return (
-    <Droppable droppableId={listId} isDropDisabled={false}>
+    <Droppable droppableId={listId} isDropDisabled={false} isCombineEnabled={false}>
       {(provided) => (
         <ul 
           className="space-y-3"
