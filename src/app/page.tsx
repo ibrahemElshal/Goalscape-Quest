@@ -384,14 +384,18 @@ export default function Home() {
     const newTotalTitle = getHighestTitle(newTotalTimeMs, TOTAL_TIME_TITLES);
     setCurrentTotalTitle(newTotalTitle);
     if (newTotalTitle && newTotalTitle.title !== previousTotalTitle?.title) {
-      const badgeId = `total-${newTotalTitle.title}-${Date.now()}`;
-      if (!earnedBadges.some(b => b.title === newTotalTitle.title && b.type === 'total')) {
+      setEarnedBadges(prevBadges => {
+        // Check against the most up-to-date state
+        if (prevBadges.some(b => b.title === newTotalTitle.title && b.type === 'total')) {
+          return prevBadges; // Do nothing if badge already exists
+        }
+        const badgeId = `total-${newTotalTitle.title}-${Date.now()}`;
         const newBadge: EarnedBadge = { id: badgeId, title: newTotalTitle.title, icon: newTotalTitle.icon, type: 'total', timestamp: Date.now(), totalDurationMs: newTotalTimeMs };
-        setEarnedBadges(prev => [newBadge, ...prev]);
         toast({ title: `🌟 Rank Up!`, description: (<span className="flex items-center gap-1">You've achieved the rank of {newTotalTitle.icon} {newTotalTitle.title}! (Total: {formatMilliseconds(newTotalTimeMs, true)})</span>), variant: "default" });
-      }
+        return [newBadge, ...prevBadges];
+      });
     }
-  }, [currentTotalTitle, earnedBadges, toast]);
+  }, [currentTotalTitle, toast]);
 
   const handleTimerTick = useCallback((tickMs: number) => {
     if (!isMounted || tickMs <= 0) return;
@@ -412,14 +416,18 @@ export default function Home() {
     const sessionTitle = getHighestTitle(sessionDurationMs, SESSION_TITLES);
     setCurrentSessionTitle(sessionTitle); 
     if (sessionTitle) {
-      const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
-      if (!earnedBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000) && b.sessionDurationMs === sessionDurationMs)) {
+      setEarnedBadges(prevBadges => {
+        // Check against the most up-to-date state
+        if (prevBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000) && b.sessionDurationMs === sessionDurationMs)) {
+            return prevBadges; // Do nothing if badge was just awarded
+        }
+        const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
         const newBadge: EarnedBadge = { id: badgeId, title: sessionTitle.title, icon: sessionTitle.icon, type: 'session', timestamp: Date.now(), sessionDurationMs: sessionDurationMs };
-        setEarnedBadges(prev => [newBadge, ...prev]);
         toast({ title: `🏆 Session Title Unlocked!`, description: (<span className="flex items-center gap-1">{sessionTitle.icon} {sessionTitle.title} ({formatMilliseconds(sessionDurationMs, true)})</span>), variant: "default" });
-      }
+        return [newBadge, ...prevBadges];
+      });
     }
-  }, [isMounted, earnedBadges, toast]);
+  }, [isMounted, toast]);
 
   const handleStopwatchCompletion = useCallback((sessionData: { durationMs: number; actualSessionStartTimeMs: number}) => {
     if (!isMounted || sessionData.durationMs <= 0) return;
@@ -639,3 +647,5 @@ export default function Home() {
     </DragDropContext>
   );
 }
+
+    
