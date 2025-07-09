@@ -55,8 +55,6 @@ interface TimerState {
     isActive: boolean;
     startTime?: number;
     pauseStartTime?: number;
-    checkpointMinutes: number;
-    lastNotifiedCheckpoint: number;
 }
 
 const GUILT_QUESTIONS = [
@@ -102,16 +100,6 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
   const [displayPauseDurationMs, setDisplayPauseDurationMs] = useState<number>(0);
   const pauseTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // ADHD Checkpoint state
-  const [checkpointMinutes, setCheckpointMinutes] = useState<number>(15);
-  const [lastNotifiedCheckpoint, setLastNotifiedCheckpoint] = useState<number>(0);
-
-
-  const totalSeconds = initialMinutes * 60;
-  const totalCheckpoints = checkpointMinutes > 0 ? Math.floor(initialMinutes / checkpointMinutes) : 0;
-  const elapsedSeconds = totalSeconds - secondsRemaining;
-  const checkpointsPassed = checkpointMinutes > 0 ? Math.floor(elapsedSeconds / (checkpointMinutes * 60)) : 0;
-
   const startGuiltQuestionCooldown = useCallback(() => {
     setIsGuiltActionDisabled(true);
     setGuiltActionCountdown(GUILT_QUESTION_COOLDOWN_SECONDS);
@@ -147,7 +135,6 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     }
     setSecondsRemaining(initialMinutes * 60);
     setProgress(0);
-    setLastNotifiedCheckpoint(0); // Reset checkpoint notifications
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
   }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode]);
@@ -170,8 +157,6 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
 
         if (loadedState) {
             setInitialMinutes(loadedState.initialMinutes);
-            setCheckpointMinutes(loadedState.checkpointMinutes ?? 15);
-            setLastNotifiedCheckpoint(loadedState.lastNotifiedCheckpoint ?? 0);
             calculatedSecondsRemaining = loadedState.secondsRemaining;
             const now = Date.now();
 
@@ -226,13 +211,11 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
         initialMinutes, secondsRemaining, isActive,
         startTime: isActive ? (Date.now() - ((initialMinutes * 60) - secondsRemaining) * 1000) : undefined,
         pauseStartTime: !isActive && secondsRemaining > 0 && pauseStartTime ? pauseStartTime : undefined,
-        checkpointMinutes,
-        lastNotifiedCheckpoint,
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
      localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, sessionCount.toString());
      localStorage.setItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY, JSON.stringify(pauseHistory));
-  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, pauseStartTime, checkpointMinutes, lastNotifiedCheckpoint]);
+  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, pauseStartTime]);
 
   useEffect(() => { if (isMounted) { onStateChange?.(isActive); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,27 +252,12 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
    }, [isActive, pauseStartTime, isMounted, secondsRemaining]);
 
   useEffect(() => {
+    const totalSeconds = initialMinutes * 60;
     if (totalSeconds > 0) {
+      const elapsedSeconds = totalSeconds - secondsRemaining;
       setProgress(Math.max(0, Math.min(100, (elapsedSeconds / totalSeconds) * 100)));
     } else { setProgress(0); }
-  }, [secondsRemaining, totalSeconds, elapsedSeconds]);
-
-  // Checkpoint notification effect
-  useEffect(() => {
-    if (!isActive || !isMounted || totalCheckpoints <= 0) return;
-
-    if (checkpointsPassed > lastNotifiedCheckpoint && checkpointsPassed < totalCheckpoints) {
-      setLastNotifiedCheckpoint(checkpointsPassed);
-      toast({
-        title: `🏁 Checkpoint Complete!`,
-        description: `Checkpoint ${checkpointsPassed} of ${totalCheckpoints} finished. Keep up the great work!`,
-        variant: 'default',
-      });
-    }
-     if (elapsedSeconds === 0) {
-        setLastNotifiedCheckpoint(0);
-    }
-  }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds]);
+  }, [secondsRemaining, initialMinutes]);
 
   useEffect(() => {
     if (showGuiltDialog && isMounted) {
@@ -337,23 +305,12 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     const newMinutes = parseInt(event.target.value, 10);
     if (!isNaN(newMinutes) && newMinutes >= 1) {
       setInitialMinutes(newMinutes);
-       if (!isActive) { setSecondsRemaining(newMinutes * 60); setProgress(0); setLastNotifiedCheckpoint(0);}
+       if (!isActive) { setSecondsRemaining(newMinutes * 60); setProgress(0); }
     } else if (event.target.value === '' || newMinutes < 1) {
-        setInitialMinutes(1); if (!isActive) { setSecondsRemaining(60); setProgress(0); setLastNotifiedCheckpoint(0); }
+        setInitialMinutes(1); if (!isActive) { setSecondsRemaining(60); setProgress(0); }
     }
   };
   
-  const handleCheckpointTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const newMinutes = parseInt(event.target.value, 10);
-     if (!isNaN(newMinutes) && newMinutes >= 1) {
-      setCheckpointMinutes(newMinutes);
-       if (!isActive) { setLastNotifiedCheckpoint(0); }
-    } else if (event.target.value === '' || newMinutes < 1) {
-       setCheckpointMinutes(1); if (!isActive) { setLastNotifiedCheckpoint(0); }
-    }
-  };
-
-
    const resetSessionCount = () => { setSessionCount(0); toast({ title: "🔄 Focus Point count reset!" }); };
    const clearPauseHistory = () => { setPauseHistory([]); toast({ title: "🧹 Pause history log cleared." }); };
 
@@ -389,27 +346,6 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
            />
        </div>
 
-        {totalCheckpoints > 0 && isMounted && (
-            <div className="w-full max-w-md px-2 pt-2">
-                <div className="flex w-full justify-center gap-1.5">
-                {Array.from({ length: totalCheckpoints }).map((_, index) => (
-                    <div
-                    key={index}
-                    title={`Checkpoint ${index + 1}`}
-                    className={cn(
-                        "h-2.5 flex-1 rounded-full transition-all duration-300",
-                        index < checkpointsPassed && "bg-primary shadow-md",
-                        index === checkpointsPassed && isActive && "bg-primary/50 animate-pulse",
-                        index > checkpointsPassed && "bg-muted/70",
-                        index === checkpointsPassed && !isActive && "bg-primary/50"
-                    )}
-                    />
-                ))}
-                </div>
-            </div>
-        )}
-
-
       <div className="flex space-x-3 md:space-x-4 items-center">
         <Button
             onClick={handleToggleTimerClick}
@@ -437,14 +373,10 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
                 <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={18} className="text-primary"/> Timer Settings</h4>
                 <p className="text-sm text-muted-foreground">Adjust your focus quest duration.</p>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                  <div className="grid gap-2.5">
-                    <Label htmlFor="timer-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Duration</Label>
+                    <Label htmlFor="timer-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Duration (Mins)</Label>
                     <Input id="timer-minutes" type="number" min="1" value={initialMinutes} onChange={handleTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Timer duration in minutes" />
-                 </div>
-                 <div className="grid gap-2.5">
-                    <Label htmlFor="checkpoint-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Checkpoint</Label>
-                    <Input id="checkpoint-minutes" type="number" min="1" value={checkpointMinutes} onChange={handleCheckpointTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Checkpoint duration in minutes" />
                  </div>
               </div>
               <Separator className="bg-border/40 my-1"/>

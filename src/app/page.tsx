@@ -28,6 +28,7 @@ import { WakeUpTimer } from '@/components/wake-up-timer';
 import { HourlyActivityBar } from '@/components/hourly-activity-bar';
 import { DragDropContext, type DropResult } from 'react-beautiful-dnd';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ADHDCheckpointTimer } from '@/components/ADHD-checkpoint-timer';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -70,7 +71,8 @@ export default function Home() {
 
   const [isTimerActive, setIsTimerActive] = useState<boolean>(false);
   const [isStopwatchActive, setIsStopwatchActive] = useState<boolean>(false);
-  const isStudyActive = isTimerActive || isStopwatchActive;
+  const [isADHDTimerActive, setIsADHDTimerActive] = useState<boolean>(false);
+  const isStudyActive = isTimerActive || isStopwatchActive || isADHDTimerActive;
 
   const [studyMinutesPerHour, setStudyMinutesPerHour] = useState<number[]>(new Array(24).fill(0));
   const [lastHourlyDataResetDate, setLastHourlyDataResetDate] = useState<string | null>(null); 
@@ -186,7 +188,11 @@ export default function Home() {
   // Effect to re-fetch quote when mode changes
   useEffect(() => {
       if (!isMounted) return;
-      fetchQuote(productivityMode);
+      const storedQuoteDate = localStorage.getItem(LOCAL_STORAGE_QUOTE_DATE);
+      const today = new Date().toDateString();
+      if(storedQuoteDate !== today) {
+          fetchQuote(productivityMode);
+      }
   }, [productivityMode, isMounted, fetchQuote]);
 
 
@@ -461,6 +467,7 @@ export default function Home() {
 
   const handleTimerStateChange = useCallback((isActive: boolean) => { setIsTimerActive(isActive); }, []);
   const handleStopwatchStateChange = useCallback((isActive: boolean) => { setIsStopwatchActive(isActive); }, []);
+  const handleADHDTimerStateChange = useCallback((isActive: boolean) => { setIsADHDTimerActive(isActive); }, []);
 
   const handleResetDailyStudyGoal = useCallback(() => {
     setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
@@ -526,7 +533,11 @@ export default function Home() {
                 <TitleInfoPopover />
                 <Tooltip>
                     <TooltipTrigger asChild>
-                         <Button variant="ghost" size="icon" onClick={() => setProductivityMode(prev => prev === 'guilt' ? 'motivational' : 'guilt')} aria-label="Toggle productivity mode" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                         <Button variant="ghost" size="icon" onClick={() => {
+                            const newMode = productivityMode === 'guilt' ? 'motivational' : 'guilt';
+                            setProductivityMode(newMode);
+                            fetchQuote(newMode);
+                          }} aria-label="Toggle productivity mode" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
                            {productivityMode === 'guilt' ? <Flame className="h-5 w-5 text-destructive" /> : <Heart className="h-5 w-5 text-pink-500" />}
                          </Button>
                     </TooltipTrigger>
@@ -574,6 +585,14 @@ export default function Home() {
                 <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
                 <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
               </Card>
+          </div>
+
+          <div className="my-6 md:my-8">
+             <ADHDCheckpointTimer 
+                onTick={handleTimerTick} 
+                onSessionEnd={(duration) => handleSessionGamification(duration, 'timer')} 
+                onStateChange={handleADHDTimerStateChange}
+             />
           </div>
 
           <div className="my-6 md:my-8">
@@ -646,5 +665,3 @@ export default function Home() {
     </DragDropContext>
   );
 }
-
-    
