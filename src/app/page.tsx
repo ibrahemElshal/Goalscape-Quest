@@ -175,7 +175,7 @@ export default function Home() {
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
-  }, [isMounted, updateProgress, fetchQuote]); 
+  }, [isMounted, fetchQuote, updateProgress]); 
 
   // Effect to save productivity mode
   useEffect(() => {
@@ -220,9 +220,8 @@ export default function Home() {
     }
 
     const totalTime = accumulatedStudiedMs + accumulatedWastedMs;
-    if (totalTime < 1000) return; // Wait for some data to avoid instant flashes
-
-    const productivityRatio = Math.min(1, Math.max(0, accumulatedStudiedMs / totalTime));
+    // Set a neutral color ratio (0.5) if no time is tracked yet to avoid NaN.
+    const productivityRatio = totalTime > 0 ? Math.min(1, Math.max(0, accumulatedStudiedMs / totalTime)) : 0.5;
 
     const isDark = theme === 'dark';
 

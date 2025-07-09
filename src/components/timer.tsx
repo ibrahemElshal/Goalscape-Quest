@@ -100,9 +100,47 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
 
   const totalSeconds = initialMinutes * 60;
 
+  const startGuiltQuestionCooldown = useCallback(() => {
+    setIsGuiltActionDisabled(true);
+    setGuiltActionCountdown(GUILT_QUESTION_COOLDOWN_SECONDS);
+    if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
+    guiltCountdownIntervalRef.current = setInterval(() => {
+      setGuiltActionCountdown(prevCountdown => {
+        if (prevCountdown <= 1) {
+          clearInterval(guiltCountdownIntervalRef.current!);
+          setIsGuiltActionDisabled(false);
+          return 0;
+        }
+        return prevCountdown - 1;
+      });
+    }, 1000);
+  }, []);
+
+  const resetTimerLogic = useCallback((logCompletion = false, notifyStateChange = true) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
+    const wasActive = isActive;
+    setIsActive(false);
+    setPauseStartTime(null);
+    setDisplayPauseDurationMs(0);
+    if (logCompletion && initialMinutes > 0 && secondsRemaining <= 0) {
+        onSessionEnd?.(initialMinutes * 60 * 1000);
+        setSessionCount((prevCount) => prevCount + 1);
+       if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
+       toast({
+         title: productivityMode === 'guilt' ? "🛑 Session Over." : "✨ Focus Zone Complete! ✨",
+         description: (<span className="flex items-center gap-1">{productivityMode === 'guilt' ? "Don't get complacent. Start the next one." : "Quest accomplished! +1 Focus Point."}<BadgePercent className="inline-block h-4 w-4 text-accent" /></span>),
+         variant: productivityMode === 'guilt' ? "destructive" : "default"
+       });
+    }
+    setSecondsRemaining(initialMinutes * 60);
+    setProgress(0);
+    if (wasActive && notifyStateChange) { onStateChange?.(false); }
+    if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
+  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode]);
+
   useEffect(() => {
     setIsMounted(true);
-    // Audio initialization and localStorage loading logic...
     if (typeof window !== 'undefined') {
         const storedCount = localStorage.getItem(LOCAL_STORAGE_SESSION_COUNT_KEY);
         if (storedCount) setSessionCount(parseInt(storedCount, 10));
@@ -172,7 +210,7 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     const stateToStore: TimerState = {
         initialMinutes, secondsRemaining, isActive,
         startTime: isActive ? (Date.now() - ((initialMinutes * 60) - secondsRemaining) * 1000) : undefined,
-        pauseStartTime: !isActive && secondsRemaining > 0 ? pauseStartTime ?? undefined : undefined
+        pauseStartTime: !isActive && secondsRemaining > 0 && pauseStartTime ? pauseStartTime : undefined
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
      localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, sessionCount.toString());
@@ -183,30 +221,7 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, isMounted]);
 
-   const resetTimerLogic = useCallback((logCompletion = false, notifyStateChange = true) => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (pauseTimerRef.current) clearInterval(pauseTimerRef.current);
-    const wasActive = isActive;
-    setIsActive(false);
-    setPauseStartTime(null);
-    setDisplayPauseDurationMs(0);
-    if (logCompletion && initialMinutes > 0 && secondsRemaining <= 0) {
-        onSessionEnd?.(initialMinutes * 60 * 1000);
-        setSessionCount((prevCount) => prevCount + 1);
-       if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
-       toast({
-         title: productivityMode === 'guilt' ? "🛑 Session Over." : "✨ Focus Zone Complete! ✨",
-         description: (<span className="flex items-center gap-1">{productivityMode === 'guilt' ? "Don't get complacent. Start the next one." : "Quest accomplished! +1 Focus Point."}<BadgePercent className="inline-block h-4 w-4 text-accent" /></span>),
-         variant: productivityMode === 'guilt' ? "destructive" : "default"
-       });
-    }
-    setSecondsRemaining(initialMinutes * 60);
-    setProgress(0);
-    if (wasActive && notifyStateChange) { onStateChange?.(false); }
-    if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode]);
-
-  useEffect(() => {
+   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
     if (isActive && secondsRemaining > 0) {
       timerRef.current = setInterval(() => {
@@ -243,28 +258,12 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     } else { setProgress(0); }
   }, [secondsRemaining, totalSeconds]);
 
-  const startGuiltQuestionCooldown = useCallback(() => {
-    setIsGuiltActionDisabled(true);
-    setGuiltActionCountdown(GUILT_QUESTION_COOLDOWN_SECONDS);
-    if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
-    guiltCountdownIntervalRef.current = setInterval(() => {
-      setGuiltActionCountdown(prevCountdown => {
-        if (prevCountdown <= 1) {
-          clearInterval(guiltCountdownIntervalRef.current!);
-          setIsGuiltActionDisabled(false);
-          return 0;
-        }
-        return prevCountdown - 1;
-      });
-    }, 1000);
-  }, []);
-
   useEffect(() => {
     if (showGuiltDialog && isMounted) {
         startGuiltQuestionCooldown();
     } else {
         if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
-        setIsGuiltActionDisabled(false); // Ensure it's reset if dialog closes
+        setIsGuiltActionDisabled(false);
     }
     return () => { if (guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current); }
   }, [showGuiltDialog, currentGuiltQuestionIndex, isMounted, startGuiltQuestionCooldown]);
@@ -317,16 +316,15 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
   const handleCancelGuiltPause = () => { setShowGuiltDialog(false); setCurrentGuiltQuestionIndex(0); if(guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current); setIsGuiltActionDisabled(false); toast({ title: "🛡️ Focus Defended!", description: "Quest continued. Excellent choice!", variant: "default"}); };
   
   const handleConfirmGuiltPause = () => {
-    if (isGuiltActionDisabled) return; // Do nothing if button is on cooldown
+    if (isGuiltActionDisabled) return;
 
     if (currentGuiltQuestionIndex < GUILT_QUESTIONS.length - 1) {
         setCurrentGuiltQuestionIndex(prev => prev + 1);
-        // Cooldown for the new question will be started by the useEffect watching currentGuiltQuestionIndex & showGuiltDialog
     } else {
         setShowGuiltDialog(false);
         setCurrentGuiltQuestionIndex(0);
         if(guiltCountdownIntervalRef.current) clearInterval(guiltCountdownIntervalRef.current);
-        setIsGuiltActionDisabled(false); // Ensure it's reset
+        setIsGuiltActionDisabled(false);
         setShowPauseDialog(true); 
     }
   };
@@ -476,3 +474,4 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     </div>
   );
 }
+
