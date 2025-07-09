@@ -142,7 +142,7 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
     // Dependencies: Re-run effect only if the tracking needs to start/stop or if the study state changes
-  }, [isMounted, firstWakeUpTime, isStudyActive]); // lastTickTime removed from deps
+  }, [isMounted, firstWakeUpTime, isStudyActive, lastTickTime]); // lastTickTime added back as it's used to initialize `previousTick`
 
 
   // Effect to update display values when accumulated values change
@@ -308,4 +308,3 @@ export function WakeUpTimer({ isStudyActive }: WakeUpTimerProps) {
     </Card>
   );
 }
-

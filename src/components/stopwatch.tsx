@@ -305,5 +305,3 @@ export function Stopwatch({ onStop, onStateChange }: StopwatchProps) {
         </div>
     );
 }
-
-    

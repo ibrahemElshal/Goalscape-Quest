@@ -161,7 +161,7 @@ export default function Home() {
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
-  }, [isMounted, updateProgress, fetchQuote]); 
+  }, [isMounted, fetchQuote, updateProgress]); 
 
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);

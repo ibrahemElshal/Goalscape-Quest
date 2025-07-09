@@ -404,7 +404,11 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
           {instantFocusModeEnabled ? <ShieldAlert className="h-5 w-5 mr-2" /> : <RadioTower className="h-5 w-5 mr-2" />} Instant Focus: {instantFocusModeEnabled ? 'ON' : 'OFF'}
         </Button>
       </div>
-      {!isActive && pauseStartTime !== null && secondsRemaining > 0 && ( <div className="text-center text-sm font-medium text-destructive animate-pulse mt-3"> Paused for: {formatMilliseconds(displayPauseDurationMs, true)} </div> )}
+       <div className="text-center text-sm font-medium text-destructive animate-pulse mt-3 h-5">
+         {!isActive && pauseStartTime !== null && secondsRemaining > 0 && (
+            `Paused for: ${formatMilliseconds(displayPauseDurationMs, true)}`
+         )}
+       </div>
        
        <AlertDialog open={showPauseDialog} onOpenChange={setShowPauseDialog}>
         <AlertDialogContent className="bg-card border-warning shadow-xl rounded-xl">
@@ -467,5 +471,3 @@ export function Timer({ onTick, onSessionEnd, onStateChange }: TimerProps) {
     </div>
   );
 }
-
-    

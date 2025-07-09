@@ -12,6 +12,10 @@ export function cn(...inputs: ClassValue[]) {
  * @returns Formatted time string.
  */
 export const formatMilliseconds = (ms: number, showUnits: boolean = false): string => {
+    if (typeof ms !== 'number' || ms < 0) {
+        return showUnits ? '0s' : '00:00:00.00';
+    }
+    
     const totalSeconds = Math.floor(ms / 1000);
     const milliseconds = Math.floor((ms % 1000) / 10); // Get two digits for milliseconds
     const seconds = totalSeconds % 60;
@@ -23,8 +27,9 @@ export const formatMilliseconds = (ms: number, showUnits: boolean = false): stri
         const parts: string[] = [];
         if (hours > 0) parts.push(`${hours}h`);
         if (minutes > 0) parts.push(`${minutes}m`);
-        if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`); // Show seconds if > 0 or if no other units
-        return parts.join(' ');
+        // Show seconds if it's the only unit or if there are no larger units.
+        if (seconds > 0 || (hours === 0 && minutes === 0)) parts.push(`${seconds}s`);
+        return parts.length > 0 ? parts.join(' ') : '0s';
     } else {
         return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(2, '0')}`;
     }

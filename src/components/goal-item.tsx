@@ -228,7 +228,6 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
 
        {showAddSubtask && (
         <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast"> {/* Adjusted padding */}
-          <Axe className="h-4.5 w-4.5 text-muted-foreground flex-shrink-0 mt-1.5 sm:mt-0"/>
           <Input
             ref={subtaskInputRef} type="text" placeholder="New objective..." value={newSubtaskText} onChange={(e) => setNewSubtaskText(e.target.value)} onKeyDown={handleSubtaskKeyDown}
             className="flex-grow h-8 text-sm bg-input/60 rounded-lg px-2.5 border-border/60 shadow-inner" aria-label="New objective input"
