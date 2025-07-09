@@ -399,17 +399,13 @@ export default function Home() {
     const currentHour = new Date(now).getHours();
     const minutesThisTick = tickMs / (60 * 1000);
     setAchievedStudyTimeTodayMs(prev => prev + tickMs);
-    setTotalStudyTimeMs(prevTotalTime => {
-        const newTotalTime = prevTotalTime + tickMs;
-        checkAndAwardTotalTimeTitle(newTotalTime);
-        return newTotalTime;
-    });
+    setTotalStudyTimeMs(prevTotalTime => prevTotalTime + tickMs);
     setStudyMinutesPerHour(prevHourlyData => {
         const newHourlyData = [...prevHourlyData];
         newHourlyData[currentHour] = Math.min(60, (newHourlyData[currentHour] || 0) + minutesThisTick);
         return newHourlyData;
     });
-  }, [isMounted, checkAndAwardTotalTimeTitle]);
+  }, [isMounted]);
 
   const handleSessionGamification = useCallback((sessionDurationMs: number, sourceType: 'timer' | 'stopwatch') => {
     if (!isMounted || sessionDurationMs <= 0) return;
@@ -430,11 +426,7 @@ export default function Home() {
     const { durationMs, actualSessionStartTimeMs } = sessionData;
     const endTimeMs = actualSessionStartTimeMs + durationMs;
     setAchievedStudyTimeTodayMs(prev => prev + durationMs);
-    setTotalStudyTimeMs(prevTotalTime => {
-        const newTotalTime = prevTotalTime + durationMs;
-        checkAndAwardTotalTimeTitle(newTotalTime);
-        return newTotalTime;
-    });
+    setTotalStudyTimeMs(prevTotalTime => prevTotalTime + durationMs);
     handleSessionGamification(durationMs, 'stopwatch');
     setStudyMinutesPerHour(prevHourlyData => {
         const newHourlyData = [...prevHourlyData];
@@ -452,7 +444,13 @@ export default function Home() {
         }
         return newHourlyData;
     });
-  }, [isMounted, checkAndAwardTotalTimeTitle, handleSessionGamification]);
+  }, [isMounted, handleSessionGamification]);
+
+  // Effect to check for new total time titles when the total study time changes.
+  useEffect(() => {
+    if (!isMounted) return;
+    checkAndAwardTotalTimeTitle(totalStudyTimeMs);
+  }, [totalStudyTimeMs, isMounted, checkAndAwardTotalTimeTitle]);
 
   const handleTimerStateChange = useCallback((isActive: boolean) => { setIsTimerActive(isActive); }, []);
   const handleStopwatchStateChange = useCallback((isActive: boolean) => { setIsStopwatchActive(isActive); }, []);
