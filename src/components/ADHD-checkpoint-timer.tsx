@@ -81,23 +81,14 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
         
-        if (!wasInterrupted) {
-            const newCount = demonDefeatedCount + 1;
-            setDemonDefeatedCount(newCount);
-            localStorage.setItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT, newCount.toString());
-            toast({
-                title: "🔥 DEMON DEFEATED! 🔥",
-                description: (<span className="flex items-center gap-1">You completed the session without interruption! Keep it up!</span>),
-                variant: "default"
-            });
-            playVictorySound();
-        } else {
-             toast({
-                title: "✨ Marathon Complete! ✨",
-                description: (<span className="flex items-center gap-1">Great work finishing the session!</span>),
-                variant: "default"
-            });
-        }
+        // This toast is for the *entire session*, not checkpoints.
+        // Demon Defeated logic is now per-checkpoint.
+        toast({
+            title: "✨ Marathon Complete! ✨",
+            description: (<span className="flex items-center gap-1">Great work finishing the full session!</span>),
+            variant: "default"
+        });
+        
     }
 
     setSecondsRemaining(totalMinutes * 60);
@@ -105,7 +96,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     setWasInterrupted(false);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound, wasInterrupted, demonDefeatedCount]);
+  }, [isActive, onSessionEnd, toast, totalMinutes]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -210,11 +201,23 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
         description: `Checkpoint ${checkpointsPassed} of ${totalCheckpoints} finished. Keep up the great work!`,
         variant: 'default',
       });
+      if (!wasInterrupted) {
+          const newCount = demonDefeatedCount + 1;
+          setDemonDefeatedCount(newCount);
+          localStorage.setItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT, newCount.toString());
+          toast({
+              title: "🔥 DEMON DEFEATED! 🔥",
+              description: (<span className="flex items-center gap-1">You completed the section without interruption!</span>),
+              variant: "default"
+          });
+      }
+      // Reset interruption flag for the next section
+      setWasInterrupted(false);
     }
      if (elapsedSeconds === 0) {
         setLastNotifiedCheckpoint(0);
     }
-  }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds, playVictorySound]);
+  }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds, playVictorySound, wasInterrupted, demonDefeatedCount]);
 
   const handleToggleTimerClick = () => {
     if (totalMinutes <= 0 && !isActive) return;
@@ -266,7 +269,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
                     <CheckCircle className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
                 </span>
                  {isMounted && (
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground" title="Uninterrupted sessions completed">
+                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground" title="Uninterrupted sections completed">
                         <ShieldCheck className="h-5 w-5 text-green-500" />
                         <span className="font-bold text-lg text-foreground">{demonDefeatedCount}</span>
                         <span className="hidden sm:inline">Demons Defeated</span>
