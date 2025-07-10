@@ -75,7 +75,6 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
-        playVictorySound();
         toast({
             title: "✨ Marathon Complete! ✨",
             description: (<span className="flex items-center gap-1">Great work finishing the entire session!</span>),
@@ -87,7 +86,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     setLastNotifiedCheckpoint(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [totalMinutes, onSessionEnd, toast, onStateChange, playVictorySound, isActive]);
+  }, [isActive, onSessionEnd, onStateChange, toast, totalMinutes]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -209,7 +208,6 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   };
 
   const handleResetClick = () => {
-    const wasActive = isActive;
     // Abandoned sessions shouldn't count towards study time.
     resetTimerLogic(false, true);
   };
