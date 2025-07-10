@@ -13,7 +13,7 @@ interface AddGoalFormProps {
 export function AddGoalForm({ onAddGoal }: AddGoalFormProps) {
   const [goalText, setGoalText] = useState('');
   const [approxTime, setApproxTime] = useState('');
-  const playClickSound = useSound('/sounds/click.mp3');
+  const playClickSound = useSound('/sounds/button-pressed.mp3');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
