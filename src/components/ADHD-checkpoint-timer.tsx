@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, BadgeCheck, CheckCircle } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, BadgeCheck, CheckCircle, Shield, ShieldCheck } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -31,6 +31,8 @@ const interpolateColor = (progressRatio: number): string => {
 };
 
 const LOCAL_STORAGE_TIMER_STATE = 'adhdTimerState';
+const LOCAL_STORAGE_DEMON_DEFEATED_COUNT = 'adhdDemonDefeatedCount';
+
 
 interface ADHDTimerState {
     totalMinutes: number;
@@ -39,6 +41,7 @@ interface ADHDTimerState {
     lastNotifiedCheckpoint: number;
     targetEndTime?: number;
     secondsRemaining: number; 
+    wasInterrupted: boolean;
 }
 
 interface ADHDCheckpointTimerProps {
@@ -55,6 +58,8 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const [targetEndTime, setTargetEndTime] = useState<number | null>(null);
   
   const [lastNotifiedCheckpoint, setLastNotifiedCheckpoint] = useState<number>(0);
+  const [wasInterrupted, setWasInterrupted] = useState<boolean>(false);
+  const [demonDefeatedCount, setDemonDefeatedCount] = useState<number>(0);
   
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const playVictorySound = useSound('/sounds/victory.mp3');
@@ -75,23 +80,39 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
-        playVictorySound();
-        toast({
-            title: "✨ Marathon Complete! ✨",
-            description: (<span className="flex items-center gap-1">Great work finishing the entire session!</span>),
-            variant: "default"
-        });
+        
+        if (!wasInterrupted) {
+            const newCount = demonDefeatedCount + 1;
+            setDemonDefeatedCount(newCount);
+            localStorage.setItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT, newCount.toString());
+            toast({
+                title: "🔥 DEMON DEFEATED! 🔥",
+                description: (<span className="flex items-center gap-1">You completed the session without interruption! Keep it up!</span>),
+                variant: "default"
+            });
+            playVictorySound();
+        } else {
+             toast({
+                title: "✨ Marathon Complete! ✨",
+                description: (<span className="flex items-center gap-1">Great work finishing the session!</span>),
+                variant: "default"
+            });
+        }
     }
 
     setSecondsRemaining(totalMinutes * 60);
     setLastNotifiedCheckpoint(0);
+    setWasInterrupted(false);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound]);
+  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound, wasInterrupted, demonDefeatedCount]);
 
   useEffect(() => {
     setIsMounted(true);
     if (typeof window === 'undefined') return;
+
+    const storedDemonCount = localStorage.getItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT);
+    if(storedDemonCount) { setDemonDefeatedCount(parseInt(storedDemonCount, 10) || 0); }
 
     const storedTimerState = localStorage.getItem(LOCAL_STORAGE_TIMER_STATE);
     let loadedState: ADHDTimerState | null = null;
@@ -104,6 +125,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
         setTotalMinutes(loadedTotalMins);
         setCheckpointMinutes(loadedState.checkpointMinutes || 15);
         setLastNotifiedCheckpoint(loadedState.lastNotifiedCheckpoint || 0);
+        setWasInterrupted(loadedState.wasInterrupted || false);
         
         if (loadedState.isActive && loadedState.targetEndTime) {
             const now = Date.now();
@@ -151,9 +173,10 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
         lastNotifiedCheckpoint,
         targetEndTime: targetEndTime ?? undefined,
         secondsRemaining,
+        wasInterrupted,
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
-  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime, secondsRemaining]);
+  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime, secondsRemaining, wasInterrupted]);
 
   useEffect(() => {
     onStateChange?.(isActive);
@@ -198,6 +221,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     
     if (isActive) {
       // Pause
+      setWasInterrupted(true);
       setIsActive(false);
       if (timerRef.current) clearInterval(timerRef.current);
     } else {
@@ -209,7 +233,6 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   };
 
   const handleResetClick = () => {
-    // Abandoned sessions shouldn't count towards study time.
     resetTimerLogic(false, true);
   };
 
@@ -238,8 +261,17 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   return (
     <Card className="shadow-xl border-l-4 border-purple-500 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
         <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl">
-                <CheckCircle className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
+            <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
+                <span className="flex items-center gap-2">
+                    <CheckCircle className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
+                </span>
+                 {isMounted && (
+                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground" title="Uninterrupted sessions completed">
+                        <ShieldCheck className="h-5 w-5 text-green-500" />
+                        <span className="font-bold text-lg text-foreground">{demonDefeatedCount}</span>
+                        <span className="hidden sm:inline">Demons Defeated</span>
+                    </div>
+                )}
             </CardTitle>
         </CardHeader>
         <CardContent>
