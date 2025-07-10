@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { generateMotivationalQuote } from '@/ai/flows/motivational-quote';
+import { generateReflection } from '@/ai/flows/generate-reflection-flow';
 import type { Quote } from '@/services/quote';
 import { GoalList } from '@/components/goal-list';
 import { AddGoalForm } from '@/components/add-goal-form';
@@ -29,6 +30,8 @@ import { HourlyActivityBar } from '@/components/hourly-activity-bar';
 import { DragDropContext, type DropResult } from 'react-beautiful-dnd';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ADHDCheckpointTimer } from '@/components/ADHD-checkpoint-timer';
+import { RegretLog } from '@/components/regret-log';
+import type { RegretEntry } from '@/types/regret';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -44,6 +47,7 @@ const LOCAL_STORAGE_HOURLY_STUDY_DATE = 'goalscapeHourlyStudyDate';
 const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA = 'goalscapeBackedUpHourlyStudyData';
 const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE = 'goalscapeBackedUpHourlyStudyDate';
 const LOCAL_STORAGE_PRODUCTIVITY_MODE = 'goalscapeProductivityMode';
+const LOCAL_STORAGE_REGRETS = 'goalscapeRegrets';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -85,6 +89,11 @@ export default function Home() {
   const [wakeUpLastTickTime, setWakeUpLastTickTime] = useState<number | null>(null);
   const [accumulatedStudiedMs, setAccumulatedStudiedMs] = useState<number>(0);
   const [accumulatedWastedMs, setAccumulatedWastedMs] = useState<number>(0);
+
+  // Regret Log State
+  const [regrets, setRegrets] = useState<RegretEntry[]>([]);
+  const [reflection, setReflection] = useState<string | null>(null);
+  const [isReflectionLoading, setIsReflectionLoading] = useState<boolean>(false);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -135,6 +144,10 @@ export default function Home() {
     try { if (storedGoals) loadedGoals = JSON.parse(storedGoals); if (storedCompletedGoals) loadedCompletedGoals = JSON.parse(storedCompletedGoals); } catch (error) { console.error("Error parsing goals:", error); }
     setGoals(loadedGoals); setCompletedGoals(loadedCompletedGoals); updateProgress(loadedGoals, loadedCompletedGoals);
     
+    const storedRegrets = localStorage.getItem(LOCAL_STORAGE_REGRETS);
+    if(storedRegrets) { try { setRegrets(JSON.parse(storedRegrets)); } catch (e) { console.error("Error parsing regrets:", e); }}
+
+
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
     if (storedLastVisit && storedLastVisit !== today) { 
         setShowResetDialog(true); 
@@ -215,6 +228,7 @@ export default function Home() {
 
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_REGRETS, JSON.stringify(regrets)); } catch (error) { console.error("Error saving regrets:", error); } }, [regrets, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_TOTAL_STUDY_TIME, totalStudyTimeMs.toString()); }, [totalStudyTimeMs, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_EARNED_BADGES, JSON.stringify(earnedBadges)); } catch (error) { console.error("Error saving badges:", error); } }, [earnedBadges, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString()); }, [dailyGoalStudyTime, isMounted]);
@@ -336,6 +350,26 @@ export default function Home() {
     const updateGoalList = (list: Goal[]) => list.map(goal => { if (goal.id === goalId) { const updatedSubtasks = goal.subtasks?.map(st => st.id === subtaskId ? { ...st, text: newText, approximateTimeMs: newApproxTimeMinutes !== undefined ? newApproxTimeMinutes * 60 * 1000 : undefined } : st ) || []; return { ...goal, subtasks: updatedSubtasks }; } return goal; });
     setGoals(prevGoals => updateGoalList(prevGoals)); setCompletedGoals(prevCompleted => updateGoalList(prevCompleted));
   };
+
+  const addRegret = useCallback(async (title: string, description: string | undefined, emotion: string) => {
+    const newRegret: RegretEntry = { id: Date.now().toString(), title, description, emotion, timestamp: Date.now() };
+    setRegrets(prev => [newRegret, ...prev]);
+    setIsReflectionLoading(true);
+    try {
+      const result = await generateReflection({ regretTitle: title, regretEmotion: emotion });
+      setReflection(result.reflection);
+    } catch (error) {
+      console.error("Error generating reflection:", error);
+      setReflection("It's okay to feel this way. What matters is how we move forward.");
+    } finally {
+      setIsReflectionLoading(false);
+    }
+  }, []);
+
+  const deleteRegret = (id: string) => {
+    setRegrets(prev => prev.filter(r => r.id !== id));
+  };
+
 
   const resetAllDailyData = () => {
     const today = new Date().toDateString();
@@ -633,6 +667,16 @@ export default function Home() {
              />
            </div>
 
+          <div className="my-6 md:my-8">
+            <RegretLog 
+                regrets={regrets} 
+                onAddRegret={addRegret} 
+                onDeleteRegret={deleteRegret}
+                reflection={reflection}
+                isReflectionLoading={isReflectionLoading}
+            />
+          </div>
+
           <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
 
         <div className="mt-6 md:mt-8 p-5 bg-card rounded-xl shadow-xl border border-border/50">
@@ -686,6 +730,13 @@ export default function Home() {
         <style jsx global>{`
           .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
           .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
+          @keyframes fade-in-fast { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+          .animate-fade-in-fast { animation: fade-in-fast 0.25s ease-out forwards; }
+          @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .animate-fade-in-up { animation: fade-in-up 0.5s ease-out forwards; }
         `}</style>
       </div>
     </DragDropContext>
