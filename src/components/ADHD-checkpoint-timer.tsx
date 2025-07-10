@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useSound } from '@/hooks/use-sound';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 const formatTime = (seconds: number): string => {
@@ -56,7 +57,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const [lastNotifiedCheckpoint, setLastNotifiedCheckpoint] = useState<number>(0);
   
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playVictorySound = useSound('/sounds/victory.mp3');
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
 
@@ -66,14 +67,15 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const checkpointsPassed = checkpointMinutes > 0 ? Math.floor(elapsedSeconds / (checkpointMinutes * 60)) : 0;
   const progress = totalSeconds > 0 ? Math.max(0, Math.min(100, (elapsedSeconds / totalSeconds) * 100)) : 0;
 
-  const resetTimerLogic = useCallback((logCompletion = false, notifyStateChange = true, wasActive = false) => {
+  const resetTimerLogic = useCallback((logCompletion = false, notifyStateChange = true) => {
     if (timerRef.current) clearInterval(timerRef.current);
+    const wasActive = isActive;
     setIsActive(false);
     setTargetEndTime(null);
 
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
-        if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
+        playVictorySound();
         toast({
             title: "✨ Marathon Complete! ✨",
             description: (<span className="flex items-center gap-1">Great work finishing the entire session!</span>),
@@ -85,7 +87,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     setLastNotifiedCheckpoint(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [totalMinutes, onSessionEnd, toast, onStateChange]);
+  }, [totalMinutes, onSessionEnd, toast, onStateChange, playVictorySound, isActive]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -109,7 +111,6 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
             
             if (remainingMs > 0) {
                 const expectedSecondsRemaining = Math.round(remainingMs / 1000);
-                // Ensure loadedState.secondsRemaining is a number before calculation
                 const previousSecondsRemaining = typeof loadedState.secondsRemaining === 'number' ? loadedState.secondsRemaining : (loadedTotalMins * 60);
                 const secondsElapsedWhileClosed = previousSecondsRemaining - expectedSecondsRemaining;
                 const catchUpMs = secondsElapsedWhileClosed * 1000;
@@ -127,7 +128,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
                 const totalDurationMs = loadedTotalMins * 60 * 1000;
                 onSessionEnd?.(totalDurationMs);
                 
-                resetTimerLogic(false, false, false);
+                resetTimerLogic(false, false);
             }
         } else {
              const initialSeconds = typeof loadedState.secondsRemaining === 'number' && !isNaN(loadedState.secondsRemaining)
@@ -137,12 +138,6 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
              setIsActive(false);
         }
     }
-    
-    try {
-        audioRef.current = new Audio('/sounds/victory.mp3');
-        audioRef.current.preload = 'auto';
-    } catch (error) { console.error("Failed to initialize Audio:", error); }
-
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -171,7 +166,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
           onTick?.(1000);
         } else {
           setSecondsRemaining(0);
-          resetTimerLogic(true, true, true);
+          resetTimerLogic(true, true);
         }
       }, 1000);
     } else {
@@ -186,6 +181,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
     if (checkpointsPassed > lastNotifiedCheckpoint && checkpointsPassed <= totalCheckpoints) {
       setLastNotifiedCheckpoint(checkpointsPassed);
+      playVictorySound();
       toast({
         title: `🏁 Checkpoint Complete!`,
         description: `Checkpoint ${checkpointsPassed} of ${totalCheckpoints} finished. Keep up the great work!`,
@@ -195,7 +191,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
      if (elapsedSeconds === 0) {
         setLastNotifiedCheckpoint(0);
     }
-  }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds]);
+  }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds, playVictorySound]);
 
   const handleToggleTimerClick = () => {
     if (totalMinutes <= 0 && !isActive) return;
@@ -215,7 +211,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const handleResetClick = () => {
     const wasActive = isActive;
     // Abandoned sessions shouldn't count towards study time.
-    resetTimerLogic(false, true, wasActive);
+    resetTimerLogic(false, true);
   };
 
   const handleTotalTimeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
