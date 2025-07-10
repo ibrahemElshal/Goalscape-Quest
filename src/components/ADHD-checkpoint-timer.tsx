@@ -38,7 +38,7 @@ interface ADHDTimerState {
     isActive: boolean;
     lastNotifiedCheckpoint: number;
     targetEndTime?: number;
-    secondsRemaining: number; // The number of seconds left when state was saved
+    secondsRemaining: number; 
 }
 
 interface ADHDCheckpointTimerProps {
@@ -75,6 +75,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
 
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
+        playVictorySound();
         toast({
             title: "✨ Marathon Complete! ✨",
             description: (<span className="flex items-center gap-1">Great work finishing the entire session!</span>),
@@ -86,7 +87,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     setLastNotifiedCheckpoint(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [isActive, onSessionEnd, onStateChange, toast, totalMinutes]);
+  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound]);
 
   useEffect(() => {
     setIsMounted(true);
