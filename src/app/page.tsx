@@ -492,9 +492,9 @@ export default function Home() {
     setCurrentSessionTitle(sessionTitle); 
     if (sessionTitle) {
       setEarnedBadges(prevBadges => {
-        // Check against the most up-to-date state
-        if (prevBadges.some(b => b.title === sessionTitle.title && b.type === 'session' && (Date.now() - b.timestamp < 5000) && b.sessionDurationMs === sessionDurationMs)) {
-            return prevBadges; // Do nothing if badge was just awarded
+        // Check against the most up-to-date state to prevent duplicates
+        if (prevBadges.some(b => b.title === sessionTitle.title && b.type === 'session')) {
+            return prevBadges; 
         }
         const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
         const newBadge: EarnedBadge = { id: badgeId, title: sessionTitle.title, icon: sessionTitle.icon, type: 'session', timestamp: Date.now(), sessionDurationMs: sessionDurationMs };
