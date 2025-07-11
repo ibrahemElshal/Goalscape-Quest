@@ -13,6 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useSound } from '@/hooks/use-sound';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import type { RegretEntry } from '@/types/regret';
+import { RegretReminderDialog } from './regret-reminder-dialog';
 
 const formatTime = (seconds: number): string => {
   if (isNaN(seconds) || seconds < 0) {
@@ -49,9 +51,11 @@ interface ADHDCheckpointTimerProps {
   onTick?: (elapsedMsThisTick: number) => void;
   onSessionEnd?: (sessionDurationMs: number) => void;
   onStateChange?: (isActive: boolean) => void;
+  remindWithRegrets: boolean;
+  regrets: RegretEntry[];
 }
 
-export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADHDCheckpointTimerProps) {
+export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remindWithRegrets, regrets }: ADHDCheckpointTimerProps) {
   const [totalMinutes, setTotalMinutes] = useState<number>(60);
   const [checkpointMinutes, setCheckpointMinutes] = useState<number>(15);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(totalMinutes * 60);
@@ -66,6 +70,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const playVictorySound = useSound('/sounds/victory.mp3');
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
+  const [showRegretDialog, setShowRegretDialog] = useState<boolean>(false);
 
   const totalSeconds = totalMinutes * 60;
   const elapsedSeconds = totalSeconds - secondsRemaining;
@@ -230,14 +235,30 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
     }
   }, [checkpointsPassed, lastNotifiedCheckpoint, toast, isActive, isMounted, totalCheckpoints, elapsedSeconds, playVictorySound, wasInterrupted, demonDefeatedCount]);
 
+  const handleConfirmPause = () => {
+    setIsActive(false);
+    setShowRegretDialog(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+    toast({
+        title: "⏸️ Focus Paused",
+        description: "Your quest awaits your return.",
+        variant: "destructive"
+    });
+  }
+
   const handleToggleTimerClick = () => {
     if (totalMinutes <= 0 && !isActive) return;
     
     if (isActive) {
       // Pause
       setWasInterrupted(true);
-      setIsActive(false);
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (remindWithRegrets && regrets.length > 0) {
+          setShowRegretDialog(true);
+      } else {
+          // Default behavior if mode is off or no regrets
+          setIsActive(false);
+          if (timerRef.current) clearInterval(timerRef.current);
+      }
     } else {
       // Start or Resume
       const newTargetEndTime = Date.now() + secondsRemaining * 1000;
@@ -273,6 +294,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
   const progressBarColor = interpolateColor(progress / 100);
 
   return (
+    <>
     <Card className="shadow-xl border-l-4 border-purple-500 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
         <CardHeader>
             <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
@@ -367,5 +389,12 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange }: ADH
             </div>
         </CardContent>
     </Card>
+     <RegretReminderDialog
+        isOpen={showRegretDialog}
+        onConfirmPause={handleConfirmPause}
+        onContinueFocus={() => setShowRegretDialog(false)}
+        regrets={regrets}
+      />
+    </>
   );
 }

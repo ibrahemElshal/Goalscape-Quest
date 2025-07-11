@@ -15,7 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -48,6 +48,7 @@ const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATA = 'goalscapeBackedUpHourlyStudyD
 const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE = 'goalscapeBackedUpHourlyStudyDate';
 const LOCAL_STORAGE_PRODUCTIVITY_MODE = 'goalscapeProductivityMode';
 const LOCAL_STORAGE_REGRETS = 'goalscapeRegrets';
+const LOCAL_STORAGE_REMIND_WITH_REGRETS = 'goalscapeRemindWithRegrets';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -94,6 +95,7 @@ export default function Home() {
   const [regrets, setRegrets] = useState<RegretEntry[]>([]);
   const [reflection, setReflection] = useState<string | null>(null);
   const [isReflectionLoading, setIsReflectionLoading] = useState<boolean>(false);
+  const [remindWithRegrets, setRemindWithRegrets] = useState<boolean>(false);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -146,6 +148,9 @@ export default function Home() {
     
     const storedRegrets = localStorage.getItem(LOCAL_STORAGE_REGRETS);
     if(storedRegrets) { try { setRegrets(JSON.parse(storedRegrets)); } catch (e) { console.error("Error parsing regrets:", e); }}
+    
+    const storedRemindWithRegrets = localStorage.getItem(LOCAL_STORAGE_REMIND_WITH_REGRETS);
+    setRemindWithRegrets(storedRemindWithRegrets === 'true');
 
 
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
@@ -212,6 +217,13 @@ export default function Home() {
       if (!isMounted || typeof window === 'undefined') return;
       localStorage.setItem(LOCAL_STORAGE_PRODUCTIVITY_MODE, productivityMode);
   }, [productivityMode, isMounted]);
+  
+  // Effect to save remind with regrets mode
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    localStorage.setItem(LOCAL_STORAGE_REMIND_WITH_REGRETS, JSON.stringify(remindWithRegrets));
+  }, [remindWithRegrets, isMounted]);
+
 
   // Effect to re-fetch quote when mode changes
   useEffect(() => {
@@ -605,6 +617,16 @@ export default function Home() {
                         <p>Switch to {productivityMode === 'guilt' ? 'Supportive' : 'Tough Love'} Mode</p>
                     </TooltipContent>
                 </Tooltip>
+                 <Tooltip>
+                    <TooltipTrigger asChild>
+                         <Button variant="ghost" size="icon" onClick={() => setRemindWithRegrets(!remindWithRegrets)} aria-label="Toggle regret reminders" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                           <BookHeart className={cn("h-5 w-5", remindWithRegrets ? "text-purple-500" : "text-muted-foreground")} />
+                         </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>{remindWithRegrets ? "Disable" : "Enable"} Regret Reminders on Pause</p>
+                    </TooltipContent>
+                </Tooltip>
                 <Tooltip>
                     <TooltipTrigger asChild>
                          <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
@@ -652,6 +674,8 @@ export default function Home() {
                 onTick={handleTimerTick} 
                 onSessionEnd={handleTimerSessionEnd} 
                 onStateChange={handleADHDTimerStateChange}
+                remindWithRegrets={remindWithRegrets}
+                regrets={regrets}
              />
           </div>
 
