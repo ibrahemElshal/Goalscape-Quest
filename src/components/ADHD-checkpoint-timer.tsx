@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, BadgeCheck, CheckCircle, Shield, ShieldCheck } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, ShieldCheck, ListRestart } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +15,7 @@ import { useSound } from '@/hooks/use-sound';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import type { RegretEntry } from '@/types/regret';
 import { RegretReminderDialog } from './regret-reminder-dialog';
+import { Separator } from './ui/separator';
 
 const formatTime = (seconds: number): string => {
   if (isNaN(seconds) || seconds < 0) {
@@ -291,6 +292,18 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
     }
   };
 
+  const handleResetDemonCount = useCallback(() => {
+    setDemonDefeatedCount(0);
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT);
+    }
+    toast({
+        title: "🔥 Counter Reset",
+        description: "Your 'Demons Defeated' count has been reset to zero.",
+    });
+  }, [toast]);
+
+
   const progressBarColor = interpolateColor(progress / 100);
 
   return (
@@ -299,7 +312,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
         <CardHeader>
             <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
                 <span className="flex items-center gap-2">
-                    <CheckCircle className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
+                    <ShieldCheck className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
                 </span>
                  {isMounted && (
                     <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground" title="Uninterrupted sections completed">
@@ -382,6 +395,16 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                                     <Input id="checkpoint-minutes" type="number" min="1" value={checkpointMinutes} onChange={handleCheckpointTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Checkpoint duration in minutes" />
                                 </div>
                             </div>
+                            <Separator />
+                             <div className="space-y-2">
+                                <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><ShieldCheck size={18} className="text-green-500"/> Demon Counter</h4>
+                                 <div className="flex items-center justify-between">
+                                    <p className="text-sm text-muted-foreground">Reset your count to 0.</p>
+                                    <Button onClick={handleResetDemonCount} variant="destructive" size="sm" className="gap-1.5" disabled={demonDefeatedCount === 0}>
+                                        <ListRestart className="h-4 w-4" /> Reset
+                                    </Button>
+                                 </div>
+                             </div>
                             </div>
                         </PopoverContent>
                     </Popover>
