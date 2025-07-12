@@ -15,7 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -31,6 +31,7 @@ import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@/comp
 import { ADHDCheckpointTimer } from '@/components/ADHD-checkpoint-timer';
 import { RegretLog } from '@/components/regret-log';
 import type { RegretEntry } from '@/types/regret';
+import { GoalOrientedTimer } from '@/components/goal-oriented-timer';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -653,6 +654,10 @@ export default function Home() {
               remindWithRegrets={remindWithRegrets}
               regrets={regrets}
            />
+        </div>
+
+        <div className="my-6 md:my-8">
+          <GoalOrientedTimer onStudyTick={handleTimerTick} />
         </div>
 
         <div className="my-6 md:my-8">
