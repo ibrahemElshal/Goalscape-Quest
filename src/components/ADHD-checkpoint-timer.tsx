@@ -315,10 +315,23 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                     <ShieldCheck className="h-7 w-7 text-purple-500" /> ADHD Checkpoint Timer
                 </span>
                  {isMounted && (
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground" title="Uninterrupted sections completed">
+                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground group" title="Uninterrupted sections completed">
                         <ShieldCheck className="h-5 w-5 text-green-500" />
                         <span className="font-bold text-lg text-foreground">{demonDefeatedCount}</span>
                         <span className="hidden sm:inline">Demons Defeated</span>
+                        <Button
+                            onClick={handleResetDemonCount}
+                            variant="ghost"
+                            size="icon"
+                            className={cn(
+                                "h-6 w-6 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-opacity",
+                                demonDefeatedCount > 0 ? "opacity-50 group-hover:opacity-100" : "opacity-0"
+                            )}
+                            disabled={demonDefeatedCount === 0}
+                            aria-label="Reset demon counter"
+                        >
+                            <ListRestart className="h-4 w-4" />
+                        </Button>
                     </div>
                 )}
             </CardTitle>
@@ -395,15 +408,9 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                                     <Input id="checkpoint-minutes" type="number" min="1" value={checkpointMinutes} onChange={handleCheckpointTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Checkpoint duration in minutes" />
                                 </div>
                             </div>
-                            <Separator />
+                             <Separator />
                              <div className="space-y-2">
-                                <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><ShieldCheck size={18} className="text-green-500"/> Demon Counter</h4>
-                                 <div className="flex items-center justify-between">
-                                    <p className="text-sm text-muted-foreground">Reset your count to 0.</p>
-                                    <Button onClick={handleResetDemonCount} variant="destructive" size="sm" className="gap-1.5" disabled={demonDefeatedCount === 0}>
-                                        <ListRestart className="h-4 w-4" /> Reset
-                                    </Button>
-                                 </div>
+                                <p className="text-xs text-muted-foreground text-center">The "Demons Defeated" counter can be reset from the main timer view.</p>
                              </div>
                             </div>
                         </PopoverContent>
