@@ -5,11 +5,10 @@ import React, { useState, useRef, useEffect, forwardRef } from 'react';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, Flag, GripVertical, CheckSquare, Square, Clock } from 'lucide-react';
+import { Trash2, Edit, Save, X, Plus, ChevronDown, ChevronUp, Flag, CheckSquare, Square, Clock } from 'lucide-react';
 import { cn, formatMilliseconds } from '@/lib/utils';
 import { SubtaskList } from './subtask-list';
 import { Progress } from '@/components/ui/progress';
-import type { DraggableProvidedDragHandleProps, DraggableProvidedDraggableProps } from 'react-beautiful-dnd';
 
 const priorityOrder: (GoalPriority | undefined)[] = [undefined, 'low', 'medium', 'high'];
 const priorityIconsAndColors: Record<GoalPriority | 'undefined', { icon: React.ElementType, color: string, label: string }> = {
@@ -19,7 +18,6 @@ const priorityIconsAndColors: Record<GoalPriority | 'undefined', { icon: React.E
   'undefined': { icon: Flag, color: 'text-gray-400', label: 'Set Priority' }
 };
 
-// Update GoalItemProps to accept DraggableProvidedDraggableProps attributes
 interface GoalItemProps extends Omit<React.HTMLAttributes<HTMLLIElement>, 'onDragStart' | 'onDragEnd'> {
   goal: Goal;
   onToggleGoal: (id: string) => void;
@@ -30,7 +28,6 @@ interface GoalItemProps extends Omit<React.HTMLAttributes<HTMLLIElement>, 'onDra
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
   onEditSubtask: (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => void;
   listType: 'today' | 'completed';
-  dragHandleProps?: DraggableProvidedDragHandleProps | null | undefined;
 }
 
 export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
@@ -43,9 +40,8 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
   onDeleteSubtask,
   onEditSubtask,
   listType,
-  dragHandleProps,
-  className, // Extract className to merge with cn
-  ...rest // Spread other props (like style from draggableProps)
+  className,
+  ...rest
 }, ref) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(goal.text);
@@ -142,19 +138,16 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
 
   return (
     <li
-      ref={ref} // Apply the forwarded ref
-      {...rest}  // Spread draggableProps (includes style, etc.)
+      ref={ref}
+      {...rest}
       className={cn(
         "flex flex-col p-3.5 bg-card rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 group space-y-2.5 border-l-[5px]",
         listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
-        "animate-fade-in transform hover:-translate-y-0.5", // This transform might still need adjustment if issues persist
-        className // Merge with any className passed via draggableProps
+        "animate-fade-in transform hover:-translate-y-0.5",
+        className
       )}
     >
-      <div className="flex items-start space-x-1.5">
-        <div {...dragHandleProps} className="flex-shrink-0 cursor-grab self-center p-1 text-muted-foreground hover:text-primary">
-          <GripVertical size={18} />
-        </div>
+      <div className="flex items-start space-x-2.5">
         <div className="flex-shrink-0 w-7 h-7 flex items-center justify-center pt-0.5"> 
             {hasSubtasks ? (
                <Button variant="ghost" size="icon" onClick={() => setShowSubtasks(!showSubtasks)} className="h-7 w-7 -ml-1 text-muted-foreground hover:text-primary rounded-full hover:bg-primary/10 transition-colors" aria-label={showSubtasks ? "Hide objectives" : "Show objectives"}>
@@ -216,7 +209,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
       </div>
 
        {(hasSubtasks || (!hasSubtasks && listType === 'today')) && (
-         <div className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] pr-1 mt-1.5"> {/* Adjusted padding for drag handle */}
+         <div className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] pr-1 mt-1.5">
              <Progress
                  value={subtaskProgress}
                  className="h-2.5 w-full bg-muted/70 rounded-full border border-border/50 shadow-inner overflow-hidden"
@@ -227,7 +220,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
        )}
 
        {showAddSubtask && (
-        <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast"> {/* Adjusted padding */}
+        <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast">
           <Input
             ref={subtaskInputRef} type="text" placeholder="New objective..." value={newSubtaskText} onChange={(e) => setNewSubtaskText(e.target.value)} onKeyDown={handleSubtaskKeyDown}
             className="flex-grow h-8 text-sm bg-input/60 rounded-lg px-2.5 border-border/60 shadow-inner" aria-label="New objective input"
@@ -245,7 +238,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
       )}
 
       {hasSubtasks && showSubtasks && (
-        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/60 ml-[calc(1.25rem + 0.375rem + 0.5rem)] pt-1 pb-1"> {/* Adjusted margin */}
+        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/60 ml-[calc(1.25rem + 0.375rem + 0.5rem)] pt-1 pb-1">
           <SubtaskList
             goalId={goal.id} subtasks={goal.subtasks || []}
             onToggleSubtask={onToggleSubtask} onDeleteSubtask={onDeleteSubtask} onEditSubtask={onEditSubtask}

@@ -4,7 +4,6 @@
 import React from 'react';
 import type { Goal } from '@/types/goal';
 import { GoalItem } from './goal-item';
-import { Droppable, Draggable } from 'react-beautiful-dnd';
 
 interface GoalListProps {
   goals: Goal[];
@@ -16,7 +15,7 @@ interface GoalListProps {
   onDeleteSubtask: (goalId: string, subtaskId: string) => void;
   onEditSubtask: (goalId: string, subtaskId: string, newText: string, newApproxTimeMinutes?: number) => void;
   listType: 'today' | 'completed';
-  listId: string; // For react-beautiful-dnd
+  listId: string;
 }
 
 export function GoalList({
@@ -32,36 +31,21 @@ export function GoalList({
   listId,
 }: GoalListProps) {
   return (
-    <Droppable droppableId={listId} isDropDisabled={false} isCombineEnabled={false}>
-      {(provided) => (
-        <ul 
-          className="space-y-3"
-          {...provided.droppableProps}
-          ref={provided.innerRef}
-        >
-          {goals.map((goal, index) => (
-            <Draggable key={goal.id} draggableId={goal.id} index={index}>
-              {(providedDraggable) => (
-                <GoalItem
-                  ref={providedDraggable.innerRef} // Pass the ref here
-                  {...providedDraggable.draggableProps} // Spread draggable props
-                  goal={goal}
-                  onToggleGoal={onToggleGoal}
-                  onDeleteGoal={onDeleteGoal}
-                  onEditGoal={onEditGoal}
-                  onAddSubtask={onAddSubtask}
-                  onToggleSubtask={onToggleSubtask}
-                  onDeleteSubtask={onDeleteSubtask}
-                  onEditSubtask={onEditSubtask}
-                  listType={listType}
-                  dragHandleProps={providedDraggable.dragHandleProps} // Pass drag handle props
-                />
-              )}
-            </Draggable>
-          ))}
-          {provided.placeholder}
-        </ul>
-      )}
-    </Droppable>
+    <ul className="space-y-3">
+      {goals.map((goal) => (
+        <GoalItem
+          key={goal.id}
+          goal={goal}
+          onToggleGoal={onToggleGoal}
+          onDeleteGoal={onDeleteGoal}
+          onEditGoal={onEditGoal}
+          onAddSubtask={onAddSubtask}
+          onToggleSubtask={onToggleSubtask}
+          onDeleteSubtask={onDeleteSubtask}
+          onEditSubtask={onEditSubtask}
+          listType={listType}
+        />
+      ))}
+    </ul>
   );
 }

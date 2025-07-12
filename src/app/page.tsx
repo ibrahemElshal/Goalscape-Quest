@@ -27,7 +27,6 @@ import { useToast } from '@/hooks/use-toast';
 import { TitleInfoPopover } from '@/components/title-info-popover';
 import { WakeUpTimer } from '@/components/wake-up-timer';
 import { HourlyActivityBar } from '@/components/hourly-activity-bar';
-import { DragDropContext, type DropResult } from 'react-beautiful-dnd';
 import { TooltipProvider, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ADHDCheckpointTimer } from '@/components/ADHD-checkpoint-timer';
 import { RegretLog } from '@/components/regret-log';
@@ -545,28 +544,6 @@ export default function Home() {
         toast({ title: "Daily Study Goal Reset", description: `Target reset to ${DEFAULT_DAILY_GOAL_STUDY_TIME} minutes.`, variant: "default" });
     }
   }, [toast, achievedStudyTimeTodayMs]);
-
-  const handleOnDragEnd = (result: DropResult) => {
-    if (!result.destination) return;
-
-    const { source, destination, draggableId } = result;
-
-    if (source.droppableId === destination.droppableId) {
-      // Reordering within the same list
-      const listType = source.droppableId as 'goals' | 'completedGoals';
-      const items = listType === 'goals' ? Array.from(goals) : Array.from(completedGoals);
-      const [reorderedItem] = items.splice(source.index, 1);
-      items.splice(destination.index, 0, reorderedItem);
-
-      if (listType === 'goals') {
-        setGoals(items);
-      } else {
-        setCompletedGoals(items);
-      }
-    } 
-    // Note: Moving between 'goals' and 'completedGoals' lists via D&D is not implemented
-    // as it would conflict with the toggleGoal completion logic.
-  };
   
   const handleTimerSessionEnd = useCallback((duration: number) => {
     handleSessionGamification(duration, 'timer');
@@ -585,7 +562,7 @@ export default function Home() {
   const canRestoreHourlyData = !!backedUpStudyMinutesPerHour && lastBackupDate === new Date().toDateString() && studyMinutesPerHour.every(m => m === 0);
 
 
-  if (!isMounted) { // Prevents hydration errors with DragDropContext
+  if (!isMounted) {
     return (
       <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out items-center justify-center">
         <p className="text-lg text-muted-foreground">Loading Goalscape...</p>
@@ -594,175 +571,173 @@ export default function Home() {
   }
 
   return (
-    <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out">
-        <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
-          <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
-            <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
-          </h1>
-          <TooltipProvider>
-            <div className="flex items-center gap-1 md:gap-2">
-                <TitleInfoPopover />
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                         <Button variant="ghost" size="icon" onClick={() => {
-                            const newMode = productivityMode === 'guilt' ? 'motivational' : 'guilt';
-                            setProductivityMode(newMode);
-                            fetchQuote(newMode);
-                          }} aria-label="Toggle productivity mode" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
-                           {productivityMode === 'guilt' ? <Flame className="h-5 w-5 text-destructive" /> : <Heart className="h-5 w-5 text-pink-500" />}
-                         </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Switch to {productivityMode === 'guilt' ? 'Supportive' : 'Tough Love'} Mode</p>
-                    </TooltipContent>
-                </Tooltip>
-                 <Tooltip>
-                    <TooltipTrigger asChild>
-                         <Button variant="ghost" size="icon" onClick={() => setRemindWithRegrets(!remindWithRegrets)} aria-label="Toggle regret reminders" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
-                           <BookHeart className={cn("h-5 w-5", remindWithRegrets ? "text-purple-500" : "text-muted-foreground")} />
-                         </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>{remindWithRegrets ? "Disable" : "Enable"} Regret Reminders on Pause</p>
-                    </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                         <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
-                           {renderThemeToggle()}
-                         </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Toggle Theme</p>
-                    </TooltipContent>
-                </Tooltip>
-            </div>
-          </TooltipProvider>
-        </header>
+    <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out">
+      <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
+        <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
+          <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
+        </h1>
+        <TooltipProvider>
+          <div className="flex items-center gap-1 md:gap-2">
+              <TitleInfoPopover />
+              <Tooltip>
+                  <TooltipTrigger asChild>
+                       <Button variant="ghost" size="icon" onClick={() => {
+                          const newMode = productivityMode === 'guilt' ? 'motivational' : 'guilt';
+                          setProductivityMode(newMode);
+                          fetchQuote(newMode);
+                        }} aria-label="Toggle productivity mode" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                         {productivityMode === 'guilt' ? <Flame className="h-5 w-5 text-destructive" /> : <Heart className="h-5 w-5 text-pink-500" />}
+                       </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                      <p>Switch to {productivityMode === 'guilt' ? 'Supportive' : 'Tough Love'} Mode</p>
+                  </TooltipContent>
+              </Tooltip>
+               <Tooltip>
+                  <TooltipTrigger asChild>
+                       <Button variant="ghost" size="icon" onClick={() => setRemindWithRegrets(!remindWithRegrets)} aria-label="Toggle regret reminders" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                         <BookHeart className={cn("h-5 w-5", remindWithRegrets ? "text-purple-500" : "text-muted-foreground")} />
+                       </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                      <p>{remindWithRegrets ? "Disable" : "Enable"} Regret Reminders on Pause</p>
+                  </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                  <TooltipTrigger asChild>
+                       <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" className="rounded-full hover:bg-accent/20 transition-colors duration-200 transform hover:scale-110 hover:shadow-lg">
+                         {renderThemeToggle()}
+                       </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                      <p>Toggle Theme</p>
+                  </TooltipContent>
+              </Tooltip>
+          </div>
+        </TooltipProvider>
+      </header>
 
-        <Card className="mb-6 md:mb-8 shadow-xl border-l-4 border-accent transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-          <CardContent className="p-5 text-center text-card-foreground">
-            {isLoadingQuote ? ( <p className="italic text-muted-foreground animate-pulse">Fetching inspiration...</p> )
-            : motivationalQuote ? ( <> <p className="italic text-xl mb-1 font-semibold text-shadow-sm">"{motivationalQuote.text}"</p> {motivationalQuote.author && ( <p className="text-md text-muted-foreground font-bold">- {motivationalQuote.author}</p> )} </> )
-            : ( <p className="italic text-muted-foreground">Could not load quote.</p> )}
+      <Card className="mb-6 md:mb-8 shadow-xl border-l-4 border-accent transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+        <CardContent className="p-5 text-center text-card-foreground">
+          {isLoadingQuote ? ( <p className="italic text-muted-foreground animate-pulse">Fetching inspiration...</p> )
+          : motivationalQuote ? ( <> <p className="italic text-xl mb-1 font-semibold text-shadow-sm">"{motivationalQuote.text}"</p> {motivationalQuote.author && ( <p className="text-md text-muted-foreground font-bold">- {motivationalQuote.author}</p> )} </> )
+          : ( <p className="italic text-muted-foreground">Could not load quote.</p> )}
+        </CardContent>
+      </Card>
+
+      <AddGoalForm onAddGoal={addGoal} />
+
+      <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
+            <CardContent>
+              <Timer 
+                productivityMode={productivityMode}
+                onTick={handleTimerTick} 
+                onSessionEnd={handleTimerSessionEnd} 
+                onStateChange={handleTimerStateChange} 
+              />
+            </CardContent>
+          </Card>
+          <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
+              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
+              <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
+            </Card>
+        </div>
+
+        <div className="my-6 md:my-8">
+           <ADHDCheckpointTimer 
+              onTick={handleTimerTick} 
+              onSessionEnd={handleTimerSessionEnd} 
+              onStateChange={handleADHDTimerStateChange}
+              remindWithRegrets={remindWithRegrets}
+              regrets={regrets}
+           />
+        </div>
+
+        <div className="my-6 md:my-8">
+          <WakeUpTimer 
+              isStudyActive={isStudyActive}
+              onStateChange={(state) => {
+                  setFirstWakeUpTime(state.firstWakeUpTime);
+                  setWakeUpLastTickTime(state.lastTickTime);
+                  setAccumulatedStudiedMs(state.accumulatedStudiedMs);
+                  setAccumulatedWastedMs(state.accumulatedWastedMs);
+              }}
+           />
+         </div>
+
+        <div className="my-6 md:my-8">
+          <RegretLog 
+              regrets={regrets} 
+              onAddRegret={addRegret} 
+              onDeleteRegret={deleteRegret}
+              reflection={reflection}
+              isReflectionLoading={isReflectionLoading}
+          />
+        </div>
+
+        <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
+
+      <div className="mt-6 md:mt-8 p-5 bg-card rounded-xl shadow-xl border border-border/50">
+          <h2 className="text-xl font-semibold mb-4 text-card-foreground flex items-center gap-2"><Award className="h-6 w-6 text-accent animate-pulse-glow" /> Overall Quest Progress</h2>
+          <div className="flex items-center gap-4">
+            <Progress value={progress} className="w-full h-5 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(progress),  boxShadow: `0 0 10px ${getProgressBarColor(progress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
+            <span className="text-xl font-bold text-primary tabular-nums text-shadow-sm">{progress}%</span>
+          </div>
+      </div>
+
+        <Card className="shadow-xl border-l-4 border-[hsl(var(--warning))] transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] mt-6 md:mt-8 rounded-xl card-interactive-hover">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Target className="h-7 w-7 text-[hsl(var(--warning))] animate-pulse-glow" /> Daily Study Goal</CardTitle></CardHeader>
+          <CardContent className="space-y-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
+              <Label htmlFor="goal-study-time-input" className="whitespace-nowrap text-sm font-medium text-muted-foreground">Set Goal (minutes):</Label>
+              <Input id="goal-study-time-input" type="number" value={dailyGoalStudyTime} onChange={(e) => setDailyGoalStudyTime(Math.max(0, parseInt(e.target.value, 10) || 0))} className="w-full sm:w-28 h-10 bg-input/70 rounded-lg shadow-inner border-border/70 text-center font-semibold text-lg" min="0" aria-label="Set daily study goal in minutes" />
+              <Button onClick={handleResetDailyStudyGoal} variant="outline" size="icon" className="rounded-full h-10 w-10 shadow-md hover:bg-muted/30 transform hover:scale-110 hover:rotate-12 transition-all duration-200" aria-label="Reset daily study goal"><RefreshCcw className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" /></Button>
+            </div>
+            <div className="flex items-center gap-3 pt-2">
+                <Progress value={studyTimeProgress} className="w-full h-4 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(studyTimeProgress), boxShadow: `0 0 8px ${getProgressBarColor(studyTimeProgress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
+                <span className="text-md font-bold text-[hsl(var(--warning))] tabular-nums whitespace-nowrap text-shadow-sm">{studyTimeProgress}%</span>
+            </div>
+            <p className="text-sm text-muted-foreground text-center font-medium">Achieved Today: <span className="font-bold text-foreground">{formatMilliseconds(achievedStudyTimeTodayMs, true)}</span> / <span className="font-bold text-foreground">{formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}</span></p>
           </CardContent>
         </Card>
 
-        <AddGoalForm onAddGoal={addGoal} />
+        <HourlyActivityBar 
+            studyMinutesPerHour={studyMinutesPerHour} 
+            canRestore={canRestoreHourlyData}
+            onRestore={handleRestoreHourlyData}
+        />
 
-        <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-            <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
-              <CardContent>
-                <Timer 
-                  productivityMode={productivityMode}
-                  onTick={handleTimerTick} 
-                  onSessionEnd={handleTimerSessionEnd} 
-                  onStateChange={handleTimerStateChange} 
-                />
-              </CardContent>
-            </Card>
-            <Card className="shadow-xl border-l-4 border-secondary-foreground/50 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
-                <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
-                <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
-              </Card>
-          </div>
-
-          <div className="my-6 md:my-8">
-             <ADHDCheckpointTimer 
-                onTick={handleTimerTick} 
-                onSessionEnd={handleTimerSessionEnd} 
-                onStateChange={handleADHDTimerStateChange}
-                remindWithRegrets={remindWithRegrets}
-                regrets={regrets}
-             />
-          </div>
-
-          <div className="my-6 md:my-8">
-            <WakeUpTimer 
-                isStudyActive={isStudyActive}
-                onStateChange={(state) => {
-                    setFirstWakeUpTime(state.firstWakeUpTime);
-                    setWakeUpLastTickTime(state.lastTickTime);
-                    setAccumulatedStudiedMs(state.accumulatedStudiedMs);
-                    setAccumulatedWastedMs(state.accumulatedWastedMs);
-                }}
-             />
-           </div>
-
-          <div className="my-6 md:my-8">
-            <RegretLog 
-                regrets={regrets} 
-                onAddRegret={addRegret} 
-                onDeleteRegret={deleteRegret}
-                reflection={reflection}
-                isReflectionLoading={isReflectionLoading}
-            />
-          </div>
-
-          <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
-
-        <div className="mt-6 md:mt-8 p-5 bg-card rounded-xl shadow-xl border border-border/50">
-            <h2 className="text-xl font-semibold mb-4 text-card-foreground flex items-center gap-2"><Award className="h-6 w-6 text-accent animate-pulse-glow" /> Overall Quest Progress</h2>
-            <div className="flex items-center gap-4">
-              <Progress value={progress} className="w-full h-5 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(progress),  boxShadow: `0 0 10px ${getProgressBarColor(progress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
-              <span className="text-xl font-bold text-primary tabular-nums text-shadow-sm">{progress}%</span>
-            </div>
-        </div>
-
-          <Card className="shadow-xl border-l-4 border-[hsl(var(--warning))] transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] mt-6 md:mt-8 rounded-xl card-interactive-hover">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Target className="h-7 w-7 text-[hsl(var(--warning))] animate-pulse-glow" /> Daily Study Goal</CardTitle></CardHeader>
-            <CardContent className="space-y-4 pt-2">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-                <Label htmlFor="goal-study-time-input" className="whitespace-nowrap text-sm font-medium text-muted-foreground">Set Goal (minutes):</Label>
-                <Input id="goal-study-time-input" type="number" value={dailyGoalStudyTime} onChange={(e) => setDailyGoalStudyTime(Math.max(0, parseInt(e.target.value, 10) || 0))} className="w-full sm:w-28 h-10 bg-input/70 rounded-lg shadow-inner border-border/70 text-center font-semibold text-lg" min="0" aria-label="Set daily study goal in minutes" />
-                <Button onClick={handleResetDailyStudyGoal} variant="outline" size="icon" className="rounded-full h-10 w-10 shadow-md hover:bg-muted/30 transform hover:scale-110 hover:rotate-12 transition-all duration-200" aria-label="Reset daily study goal"><RefreshCcw className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" /></Button>
-              </div>
-              <div className="flex items-center gap-3 pt-2">
-                  <Progress value={studyTimeProgress} className="w-full h-4 bg-muted rounded-full overflow-hidden border-2 border-border shadow-inner" indicatorStyle={{ backgroundColor: getProgressBarColor(studyTimeProgress), boxShadow: `0 0 8px ${getProgressBarColor(studyTimeProgress)}` }} indicatorClassName="transition-all duration-500 ease-out rounded-full" />
-                  <span className="text-md font-bold text-[hsl(var(--warning))] tabular-nums whitespace-nowrap text-shadow-sm">{studyTimeProgress}%</span>
-              </div>
-              <p className="text-sm text-muted-foreground text-center font-medium">Achieved Today: <span className="font-bold text-foreground">{formatMilliseconds(achievedStudyTimeTodayMs, true)}</span> / <span className="font-bold text-foreground">{formatMilliseconds(dailyGoalStudyTime * 60 * 1000, true)}</span></p>
-            </CardContent>
-          </Card>
-
-          <HourlyActivityBar 
-              studyMinutesPerHour={studyMinutesPerHour} 
-              canRestore={canRestoreHourlyData}
-              onRestore={handleRestoreHourlyData}
-          />
-
-        <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-          <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
-            <CardContent className="pt-2">
-              <GoalList goals={goals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'today')} onEditGoal={(id, updates) => editGoal(id, updates, 'today')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="today" listId="goals" />
-              {goals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No active quests. Embark on a new challenge!</p> )}
-            </CardContent>
-          </Card>
-          <Card className="shadow-xl border-l-4 border-success transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><CheckCircle className="h-6 w-6 text-success" /> Completed Quests</CardTitle></CardHeader>
-            <CardContent className="pt-2">
-              <GoalList goals={completedGoals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'completed')} onEditGoal={(id, updates) => editGoal(id, updates, 'completed')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="completed" listId="completedGoals" />
-              {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
-        <style jsx global>{`
-          .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
-          .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
-          @keyframes fade-in-fast { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-          .animate-fade-in-fast { animation: fade-in-fast 0.25s ease-out forwards; }
-          @keyframes fade-in-up {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          .animate-fade-in-up { animation: fade-in-up 0.5s ease-out forwards; }
-        `}</style>
+      <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+        <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
+          <CardContent className="pt-2">
+            <GoalList goals={goals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'today')} onEditGoal={(id, updates) => editGoal(id, updates, 'today')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="today" listId="goals" />
+            {goals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No active quests. Embark on a new challenge!</p> )}
+          </CardContent>
+        </Card>
+        <Card className="shadow-xl border-l-4 border-success transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><CheckCircle className="h-6 w-6 text-success" /> Completed Quests</CardTitle></CardHeader>
+          <CardContent className="pt-2">
+            <GoalList goals={completedGoals} onToggleGoal={toggleGoal} onDeleteGoal={(id) => deleteGoal(id, 'completed')} onEditGoal={(id, updates) => editGoal(id, updates, 'completed')} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDeleteSubtask={deleteSubtask} onEditSubtask={editSubtask} listType="completed" listId="completedGoals" />
+            {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
+          </CardContent>
+        </Card>
       </div>
-    </DragDropContext>
+
+      <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
+      <style jsx global>{`
+        .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
+        .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
+        @keyframes fade-in-fast { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .animate-fade-in-fast { animation: fade-in-fast 0.25s ease-out forwards; }
+        @keyframes fade-in-up {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up { animation: fade-in-up 0.5s ease-out forwards; }
+      `}</style>
+    </div>
   );
 }
