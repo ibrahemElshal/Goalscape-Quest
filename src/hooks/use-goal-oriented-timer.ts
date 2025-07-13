@@ -14,9 +14,8 @@ interface TimerState {
   studiedMs: number;
   freeTimeUsedMs: number;
   status: TimerStatus;
-  startTime: number | null;
-  pauseTime: number | null;
-  goalMetNotified: boolean; // New state to track notification
+  lastTickTime: number | null;
+  goalMetNotified: boolean;
 }
 
 interface UseGoalOrientedTimerProps {
@@ -39,8 +38,7 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
     studiedMs: 0,
     freeTimeUsedMs: 0,
     status: 'idle',
-    startTime: null,
-    pauseTime: null,
+    lastTickTime: null,
     goalMetNotified: false,
   });
 
@@ -54,6 +52,20 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
         if (savedState) {
           try {
             const parsedState: TimerState = JSON.parse(savedState);
+            const now = Date.now();
+            
+            // If the app was closed while the timer was running, catch up the time.
+            if (parsedState.lastTickTime) {
+                const elapsedMs = now - parsedState.lastTickTime;
+                if (elapsedMs > 0) {
+                    if (parsedState.status === 'running') {
+                        parsedState.studiedMs += elapsedMs;
+                    } else if (parsedState.status === 'paused') {
+                        parsedState.freeTimeUsedMs += elapsedMs;
+                    }
+                }
+            }
+
             setState(parsedState);
             setInputs({
                 totalBlockMinutes: parsedState.totalBlockMs / 60000,
@@ -77,63 +89,50 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
 
   // Main timer tick logic
   const tick = useCallback(() => {
-    if (state.status !== 'running' || !state.startTime) return;
-
-    const now = Date.now();
-    const elapsedSinceStart = now - state.startTime;
-    const totalElapsedTime = elapsedSinceStart + state.freeTimeUsedMs;
-    const totalBlockRemainingMs = state.totalBlockMs - totalElapsedTime;
-    
-    if (totalBlockRemainingMs <= 0) {
-      setState(prev => ({ ...prev, status: 'finished' }));
-      toast({ title: "Block Finished!", description: "Your allocated time block has ended.", variant: 'destructive' });
-      return;
-    }
-
-    // Accumulate study time
-    const tickDuration = 1000;
-    const newStudiedMs = state.studiedMs + tickDuration;
-    setState(prev => ({ ...prev, studiedMs: newStudiedMs }));
-    onStudyTick?.(tickDuration);
-    
-    // Check if goal is met and notify only once
-    if (newStudiedMs >= state.goalStudyMs && !state.goalMetNotified) {
-      toast({ title: "Study Goal Met!", description: "Great job! You can continue studying or take a break.", variant: "default" });
-      setState(prev => ({...prev, goalMetNotified: true }));
-    }
-
-  }, [state, toast, onStudyTick]);
-  
-  // Pause tick logic
-  const pauseTick = useCallback(() => {
-      if (state.status !== 'paused' || !state.pauseTime) return;
-
+    setState(prev => {
+      if (prev.status !== 'running' && prev.status !== 'paused') return prev;
+      
       const now = Date.now();
-      const elapsedSinceStart = (state.startTime ? now - state.startTime : 0);
-      const tickDuration = 1000;
-
-      const totalElapsedTime = elapsedSinceStart + state.freeTimeUsedMs + tickDuration;
-      if(totalElapsedTime >= state.totalBlockMs) {
-          setState(prev => ({ ...prev, status: 'finished' }));
+      const elapsedMs = prev.lastTickTime ? now - prev.lastTickTime : 1000;
+      
+      let newStudiedMs = prev.studiedMs;
+      let newFreeTimeUsedMs = prev.freeTimeUsedMs;
+      
+      if (prev.status === 'running') {
+          newStudiedMs += elapsedMs;
+          onStudyTick?.(elapsedMs);
+      } else { // paused
+          newFreeTimeUsedMs += elapsedMs;
+      }
+      
+      const totalElapsedTime = newStudiedMs + newFreeTimeUsedMs;
+      
+      if (totalElapsedTime >= prev.totalBlockMs) {
           toast({ title: "Block Finished!", description: "Your allocated time block has ended.", variant: 'destructive' });
-          return;
+          return { ...prev, studiedMs: newStudiedMs, freeTimeUsedMs: newFreeTimeUsedMs, status: 'finished', lastTickTime: now };
       }
-      
-      const freeTimeBudget = state.totalBlockMs - state.goalStudyMs;
-      const newFreeTimeUsed = state.freeTimeUsedMs + tickDuration;
-      
-      if (newFreeTimeUsed >= freeTimeBudget && state.studiedMs < state.goalStudyMs) {
-          setState(prev => ({ ...prev, status: 'finished', freeTimeUsedMs: newFreeTimeUsed }));
-          toast({ title: "Free Time Exhausted!", description: "You have no free time left but haven't met your study goal.", variant: 'destructive' });
-          return;
-      }
-      
-      setState(prev => ({
-          ...prev,
-          freeTimeUsedMs: newFreeTimeUsed
-      }));
 
-  }, [state, toast]);
+      const freeTimeBudget = prev.totalBlockMs - prev.goalStudyMs;
+      if (newFreeTimeUsedMs >= freeTimeBudget && newStudiedMs < prev.goalStudyMs && prev.status === 'paused') {
+           toast({ title: "Free Time Exhausted!", description: "You have no free time left but haven't met your study goal.", variant: 'destructive' });
+           return { ...prev, studiedMs: newStudiedMs, freeTimeUsedMs: newFreeTimeUsedMs, status: 'finished', lastTickTime: now };
+      }
+
+      let goalMetNotified = prev.goalMetNotified;
+      if (newStudiedMs >= prev.goalStudyMs && !prev.goalMetNotified) {
+        toast({ title: "Study Goal Met!", description: "Great job! You can continue studying or take a break.", variant: "default" });
+        goalMetNotified = true;
+      }
+
+      return {
+          ...prev,
+          studiedMs: newStudiedMs,
+          freeTimeUsedMs: newFreeTimeUsedMs,
+          goalMetNotified,
+          lastTickTime: now,
+      };
+    });
+  }, [onStudyTick, toast]);
 
 
   // Effect to manage intervals
@@ -141,16 +140,14 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
     if (!isMounted) return;
     if (timerRef.current) clearInterval(timerRef.current);
 
-    if (state.status === 'running') {
+    if (state.status === 'running' || state.status === 'paused') {
       timerRef.current = setInterval(tick, 1000);
-    } else if (state.status === 'paused') {
-      timerRef.current = setInterval(pauseTick, 1000);
     }
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [state.status, isMounted, tick, pauseTick]);
+  }, [state.status, isMounted, tick]);
   
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -180,8 +177,7 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
               studiedMs: 0,
               freeTimeUsedMs: 0,
               status: 'idle',
-              startTime: null,
-              pauseTime: null,
+              lastTickTime: null,
               goalMetNotified: false
           });
       }
@@ -191,31 +187,14 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
   const handleToggle = () => {
     if (isEditing || state.status === 'finished') return;
 
-    if (state.status === 'running') { // Pause
-      setState(prev => ({
-        ...prev,
-        status: 'paused',
-        pauseTime: Date.now(),
-        // Persist the elapsed study time by adjusting startTime
-        startTime: prev.startTime ? prev.startTime - (Date.now() - (prev.startTime + prev.studiedMs)) : null,
-      }));
-    } else { // Start or Resume
-      let newStartTime = state.startTime;
-      if (state.status === 'idle') {
-        newStartTime = Date.now() - state.studiedMs;
-      } else if (state.status === 'paused' && state.pauseTime) {
-        // Adjust start time to account for the pause duration
-        const pauseDuration = Date.now() - state.pauseTime;
-        newStartTime = (state.startTime || 0) + pauseDuration;
-      }
-      
-      setState(prev => ({
-        ...prev,
-        status: 'running',
-        startTime: newStartTime,
-        pauseTime: null,
-      }));
-    }
+    setState(prev => {
+        const now = Date.now();
+        if (prev.status === 'running') { // Pause
+            return { ...prev, status: 'paused', lastTickTime: now };
+        } else { // Start or Resume
+            return { ...prev, status: 'running', lastTickTime: now };
+        }
+    });
   };
 
   const handleReset = () => {
@@ -225,8 +204,7 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
       studiedMs: 0,
       freeTimeUsedMs: 0,
       status: 'idle',
-      startTime: null,
-      pauseTime: null,
+      lastTickTime: null,
       goalMetNotified: false,
     });
     if (!isEditing) {
@@ -234,14 +212,6 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
     }
   };
   
-  const now = Date.now();
-  let elapsedSinceStart = 0;
-  if (state.status === 'running' && state.startTime) {
-    elapsedSinceStart = now - state.startTime - state.freeTimeUsedMs;
-  } else if (state.startTime) {
-    elapsedSinceStart = state.studiedMs;
-  }
-
   const totalElapsedTime = state.studiedMs + state.freeTimeUsedMs;
   const totalBlockRemainingMs = state.totalBlockMs - totalElapsedTime;
   
