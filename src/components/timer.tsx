@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, AlertCircle, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, ChevronsRight } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, AlertCircle, ListRestart, Trash2, Zap, Hourglass, BadgePercent, Brain, Users, Repeat, Eye, ShieldAlert, ChevronsRight, Trophy } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -55,6 +55,7 @@ interface TimerState {
     isActive: boolean;
     startTime?: number;
     pauseStartTime?: number;
+    prize?: string;
 }
 
 const GUILT_QUESTIONS = [
@@ -87,6 +88,7 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
+  const [prize, setPrize] = useState<string>('');
 
   // Guilt mode state
   const [showGuiltDialog, setShowGuiltDialog] = useState<boolean>(false);
@@ -127,9 +129,17 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
         onSessionEnd?.(initialMinutes * 60 * 1000);
         setSessionCount((prevCount) => prevCount + 1);
        if (audioRef.current) { audioRef.current.play().catch(error => console.error("Audio play failed:", error)); }
+        
+        const prizeDescription = prize ? (
+            <span className="block mt-2 font-bold text-accent">Your Prize: {prize}</span>
+        ) : null;
+       
        toast({
          title: productivityMode === 'guilt' ? "🛑 Session Over." : "✨ Focus Zone Complete! ✨",
-         description: (<span className="flex items-center gap-1">{productivityMode === 'guilt' ? "Don't get complacent. Start the next one." : "Quest accomplished! +1 Focus Point."}<BadgePercent className="inline-block h-4 w-4 text-accent" /></span>),
+         description: (<>
+            <span className="flex items-center gap-1">{productivityMode === 'guilt' ? "Don't get complacent. Start the next one." : "Quest accomplished! +1 Focus Point."}<BadgePercent className="inline-block h-4 w-4 text-accent" /></span>
+            {prizeDescription}
+         </>),
          variant: productivityMode === 'guilt' ? "destructive" : "default"
        });
     }
@@ -137,7 +147,7 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
     setProgress(0);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode]);
+  }, [initialMinutes, onSessionEnd, toast, secondsRemaining, isActive, onStateChange, productivityMode, prize]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -157,6 +167,7 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
 
         if (loadedState) {
             setInitialMinutes(loadedState.initialMinutes);
+            setPrize(loadedState.prize || '');
             calculatedSecondsRemaining = loadedState.secondsRemaining;
             const now = Date.now();
 
@@ -208,14 +219,14 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
   useEffect(() => {
     if (!isMounted || typeof window === 'undefined') return;
     const stateToStore: TimerState = {
-        initialMinutes, secondsRemaining, isActive,
+        initialMinutes, secondsRemaining, isActive, prize,
         startTime: isActive ? (Date.now() - ((initialMinutes * 60) - secondsRemaining) * 1000) : undefined,
         pauseStartTime: !isActive && secondsRemaining > 0 && pauseStartTime ? pauseStartTime : undefined,
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
      localStorage.setItem(LOCAL_STORAGE_SESSION_COUNT_KEY, sessionCount.toString());
      localStorage.setItem(LOCAL_STORAGE_PAUSE_HISTORY_KEY, JSON.stringify(pauseHistory));
-  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, pauseStartTime]);
+  }, [isMounted, initialMinutes, secondsRemaining, isActive, sessionCount, pauseHistory, pauseStartTime, prize]);
 
   useEffect(() => { if (isMounted) { onStateChange?.(isActive); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,6 +388,10 @@ export function Timer({ productivityMode, onTick, onSessionEnd, onStateChange }:
                  <div className="grid gap-2.5">
                     <Label htmlFor="timer-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Duration (Mins)</Label>
                     <Input id="timer-minutes" type="number" min="1" value={initialMinutes} onChange={handleTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Timer duration in minutes" />
+                 </div>
+                  <div className="grid gap-2.5">
+                    <Label htmlFor="timer-prize" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Trophy size={12}/> Completion Prize</Label>
+                    <Input id="timer-prize" placeholder="e.g., Watch one episode" value={prize} onChange={(e) => setPrize(e.target.value)} className="h-10 bg-input/70 rounded-lg shadow-inner text-sm text-center border-border/70" disabled={isActive} aria-label="Completion prize" />
                  </div>
               </div>
               <Separator className="bg-border/40 my-1"/>

@@ -1,3 +1,4 @@
+
 // src/components/goal-oriented-timer.tsx
 'use client';
 
@@ -7,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { useGoalOrientedTimer } from '@/hooks/use-goal-oriented-timer';
-import { Gauge, Play, Pause, RotateCcw, Target, Hourglass, Timer as TimerIcon } from 'lucide-react';
+import { useGoalOrientedTimer } from '@/hooks/use-goal-oriented-timer.tsx';
+import { Gauge, Play, Pause, RotateCcw, Target, Hourglass, Trophy } from 'lucide-react';
 import { formatMilliseconds } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
@@ -43,35 +44,51 @@ export function GoalOrientedTimer({ onStudyTick }: GoalOrientedTimerProps) {
       </CardHeader>
       <CardContent className="space-y-6 pt-4">
         {isEditing ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-background/50 border border-dashed border-border animate-fade-in-fast">
-            <div>
-              <Label htmlFor="total-block-time" className="text-sm font-medium text-muted-foreground">
-                Total Block Time (mins)
-              </Label>
-              <Input
-                id="total-block-time"
-                type="number"
-                name="totalBlockMinutes"
-                value={inputs.totalBlockMinutes}
-                onChange={handleInputChange}
-                className="mt-1"
-                min="1"
-              />
+          <div className="space-y-4 p-4 rounded-lg bg-background/50 border border-dashed border-border animate-fade-in-fast">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="total-block-time" className="text-sm font-medium text-muted-foreground">
+                    Total Block Time (mins)
+                  </Label>
+                  <Input
+                    id="total-block-time"
+                    type="number"
+                    name="totalBlockMinutes"
+                    value={inputs.totalBlockMinutes}
+                    onChange={handleInputChange}
+                    className="mt-1"
+                    min="1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="goal-study-time" className="text-sm font-medium text-muted-foreground">
+                    Goal Study Time (mins)
+                  </Label>
+                  <Input
+                    id="goal-study-time"
+                    type="number"
+                    name="goalStudyMinutes"
+                    value={inputs.goalStudyMinutes}
+                    onChange={handleInputChange}
+                    className="mt-1"
+                    min="1"
+                  />
+                </div>
             </div>
-            <div>
-              <Label htmlFor="goal-study-time" className="text-sm font-medium text-muted-foreground">
-                Goal Study Time (mins)
-              </Label>
-              <Input
-                id="goal-study-time"
-                type="number"
-                name="goalStudyMinutes"
-                value={inputs.goalStudyMinutes}
-                onChange={handleInputChange}
-                className="mt-1"
-                min="1"
-              />
-            </div>
+             <div>
+                  <Label htmlFor="goal-prize" className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Trophy size={14}/> Completion Prize
+                  </Label>
+                  <Input
+                    id="goal-prize"
+                    type="text"
+                    name="prize"
+                    value={inputs.prize}
+                    onChange={handleInputChange}
+                    className="mt-1"
+                    placeholder="e.g., A 30-minute nap"
+                  />
+                </div>
           </div>
         ) : (
           <div className="text-center font-mono text-5xl font-extrabold text-cyan-500 tracking-wider tabular-nums">

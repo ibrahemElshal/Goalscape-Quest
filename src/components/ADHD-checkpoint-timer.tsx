@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, ShieldCheck, ListRestart } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, Zap, Hourglass, ShieldCheck, ListRestart, Trophy } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -46,6 +46,7 @@ interface ADHDTimerState {
     targetEndTime?: number;
     secondsRemaining: number; 
     wasInterrupted: boolean;
+    prize?: string;
 }
 
 interface ADHDCheckpointTimerProps {
@@ -66,6 +67,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
   const [lastNotifiedCheckpoint, setLastNotifiedCheckpoint] = useState<number>(0);
   const [wasInterrupted, setWasInterrupted] = useState<boolean>(false);
   const [demonDefeatedCount, setDemonDefeatedCount] = useState<number>(0);
+  const [prize, setPrize] = useState<string>('');
   
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const playVictorySound = useSound('/sounds/victory.mp3');
@@ -88,21 +90,30 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
     if (logCompletion && totalMinutes > 0) {
         onSessionEnd?.(totalMinutes * 60 * 1000);
         
+        const prizeDescription = prize ? (
+            <span className="block mt-2 font-bold text-accent">Your Prize: {prize}</span>
+        ) : null;
+        
         if (!wasInterrupted) {
             const newCount = demonDefeatedCount + 1;
             setDemonDefeatedCount(newCount);
             localStorage.setItem(LOCAL_STORAGE_DEMON_DEFEATED_COUNT, newCount.toString());
             toast({
                 title: "🔥 DEMON DEFEATED! 🔥",
-                description: (<span className="flex items-center gap-1">You completed the session without interruption!</span>),
+                description: (<>
+                    <span>You completed the session without interruption!</span>
+                    {prizeDescription}
+                </>),
                 variant: "default"
             });
              playVictorySound();
         } else {
-            // This toast is for the *entire session*, not checkpoints.
             toast({
                 title: "✨ Marathon Complete! ✨",
-                description: (<span className="flex items-center gap-1">Great work finishing the full session!</span>),
+                description: (<>
+                    <span>Great work finishing the full session!</span>
+                    {prizeDescription}
+                </>),
                 variant: "default"
             });
         }
@@ -113,7 +124,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
     setWasInterrupted(false);
     if (wasActive && notifyStateChange) { onStateChange?.(false); }
     if (typeof window !== 'undefined') { localStorage.removeItem(LOCAL_STORAGE_TIMER_STATE); }
-  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound, wasInterrupted, demonDefeatedCount]);
+  }, [isActive, onSessionEnd, toast, totalMinutes, playVictorySound, wasInterrupted, demonDefeatedCount, prize]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -134,6 +145,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
         setCheckpointMinutes(loadedState.checkpointMinutes || 15);
         setLastNotifiedCheckpoint(loadedState.lastNotifiedCheckpoint || 0);
         setWasInterrupted(loadedState.wasInterrupted || false);
+        setPrize(loadedState.prize || '');
         
         if (loadedState.isActive && loadedState.targetEndTime) {
             const now = Date.now();
@@ -182,9 +194,10 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
         targetEndTime: targetEndTime ?? undefined,
         secondsRemaining,
         wasInterrupted,
+        prize
     };
      try { localStorage.setItem(LOCAL_STORAGE_TIMER_STATE, JSON.stringify(stateToStore)); } catch (error) { console.error("Error saving timer state:", error); }
-  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime, secondsRemaining, wasInterrupted]);
+  }, [isMounted, totalMinutes, checkpointMinutes, isActive, lastNotifiedCheckpoint, targetEndTime, secondsRemaining, wasInterrupted, prize]);
 
   useEffect(() => {
     onStateChange?.(isActive);
@@ -398,7 +411,7 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                                 <h4 className="font-bold text-lg leading-none text-popover-foreground flex items-center gap-2"><Hourglass size={18} className="text-purple-500"/> Checkpoint Timer Settings</h4>
                                 <p className="text-sm text-muted-foreground">Break down your focus session.</p>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 gap-4">
                                 <div className="grid gap-2.5">
                                     <Label htmlFor="total-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Time</Label>
                                     <Input id="total-minutes" type="number" min="1" value={totalMinutes} onChange={handleTotalTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Total timer duration in minutes" />
@@ -406,6 +419,10 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                                 <div className="grid gap-2.5">
                                     <Label htmlFor="checkpoint-minutes" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Checkpoint</Label>
                                     <Input id="checkpoint-minutes" type="number" min="1" value={checkpointMinutes} onChange={handleCheckpointTimeChange} className="h-10 bg-input/70 rounded-lg shadow-inner text-base font-semibold text-center border-border/70" disabled={isActive} aria-label="Checkpoint duration in minutes" />
+                                </div>
+                                <div className="grid gap-2.5">
+                                    <Label htmlFor="adhd-prize" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Trophy size={12}/> Completion Prize</Label>
+                                    <Input id="adhd-prize" placeholder="e.g., A 15-minute break" value={prize} onChange={(e) => setPrize(e.target.value)} className="h-10 bg-input/70 rounded-lg shadow-inner text-sm text-center border-border/70" disabled={isActive} aria-label="Completion prize" />
                                 </div>
                             </div>
                              <Separator />
