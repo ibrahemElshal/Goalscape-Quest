@@ -382,7 +382,14 @@ export function ADHDCheckpointTimer({ onTick, onSessionEnd, onStateChange, remin
                         </div>
                     </div>
                 )}
-
+                
+                {prize && !isActive && (
+                  <div className="text-center p-2 rounded-lg bg-accent/10 border border-dashed border-accent/30 mt-3 animate-fade-in-fast">
+                      <p className="text-sm font-medium text-accent-foreground/80">
+                          Your prize for completing this session: <span className="font-bold text-accent">{prize}</span>
+                      </p>
+                  </div>
+                )}
 
                 <div className="flex space-x-3 md:space-x-4 items-center">
                     <Button
