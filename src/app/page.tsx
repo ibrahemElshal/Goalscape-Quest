@@ -15,7 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -32,6 +32,7 @@ import { ADHDCheckpointTimer } from '@/components/ADHD-checkpoint-timer';
 import { RegretLog } from '@/components/regret-log';
 import type { RegretEntry } from '@/types/regret';
 import { GoalOrientedTimer } from '@/components/goal-oriented-timer';
+import { CostOfDistraction } from '@/components/cost-of-distraction';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -49,9 +50,11 @@ const LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE = 'goalscapeBackedUpHourlyStudyD
 const LOCAL_STORAGE_PRODUCTIVITY_MODE = 'goalscapeProductivityMode';
 const LOCAL_STORAGE_REGRETS = 'goalscapeRegrets';
 const LOCAL_STORAGE_REMIND_WITH_REGRETS = 'goalscapeRemindWithRegrets';
+const LOCAL_STORAGE_HOURLY_RATE = 'goalscapeHourlyRate';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
+const DEFAULT_HOURLY_RATE = 20;
 type ProductivityMode = 'guilt' | 'motivational';
 
 
@@ -96,6 +99,7 @@ export default function Home() {
   const [reflection, setReflection] = useState<string | null>(null);
   const [isReflectionLoading, setIsReflectionLoading] = useState<boolean>(false);
   const [remindWithRegrets, setRemindWithRegrets] = useState<boolean>(false);
+  const [hourlyRate, setHourlyRate] = useState<number>(DEFAULT_HOURLY_RATE);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -210,6 +214,10 @@ export default function Home() {
     if (storedDailyGoalStudyTime) setDailyGoalStudyTime(parseInt(storedDailyGoalStudyTime, 10)); else setDailyGoalStudyTime(DEFAULT_DAILY_GOAL_STUDY_TIME);
     
     setCurrentTotalTitle(getHighestTitle(loadedTotalTime || 0, TOTAL_TIME_TITLES));
+
+    const storedHourlyRate = localStorage.getItem(LOCAL_STORAGE_HOURLY_RATE);
+    if (storedHourlyRate) setHourlyRate(parseFloat(storedHourlyRate)); else setHourlyRate(DEFAULT_HOURLY_RATE);
+
   }, [isMounted, fetchQuote, updateProgress]); 
 
   // Effect to save productivity mode
@@ -223,6 +231,12 @@ export default function Home() {
     if (!isMounted || typeof window === 'undefined') return;
     localStorage.setItem(LOCAL_STORAGE_REMIND_WITH_REGRETS, JSON.stringify(remindWithRegrets));
   }, [remindWithRegrets, isMounted]);
+
+  // Effect to save hourly rate
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    localStorage.setItem(LOCAL_STORAGE_HOURLY_RATE, hourlyRate.toString());
+  }, [hourlyRate, isMounted]);
 
 
   // Effect to re-fetch quote when mode changes
@@ -673,6 +687,15 @@ export default function Home() {
          </div>
 
         <div className="my-6 md:my-8">
+            <CostOfDistraction
+                wastedMs={accumulatedWastedMs}
+                hourlyRate={hourlyRate}
+                onRateChange={setHourlyRate}
+                isTimerActive={firstWakeUpTime !== null}
+            />
+        </div>
+
+        <div className="my-6 md:my-8">
           <RegretLog 
               regrets={regrets} 
               onAddRegret={addRegret} 
@@ -746,3 +769,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
