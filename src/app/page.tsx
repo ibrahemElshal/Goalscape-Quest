@@ -33,6 +33,7 @@ import { RegretLog } from '@/components/regret-log';
 import type { RegretEntry } from '@/types/regret';
 import { GoalOrientedTimer } from '@/components/goal-oriented-timer';
 import { CostOfDistraction } from '@/components/cost-of-distraction';
+import { ConcentrationTimer } from '@/components/concentration-timer';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -658,6 +659,10 @@ export default function Home() {
               <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Activity className="h-7 w-7 text-secondary-foreground" /> Free Run Stopwatch</CardTitle></CardHeader>
               <CardContent><Stopwatch onStop={(sessionData) => handleStopwatchCompletion(sessionData)} onStateChange={handleStopwatchStateChange} /></CardContent>
             </Card>
+        </div>
+
+        <div className="my-6 md:my-8">
+            <ConcentrationTimer />
         </div>
 
         <div className="my-6 md:my-8">
