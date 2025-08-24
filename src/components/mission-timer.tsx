@@ -65,7 +65,7 @@ export function MissionTimer() {
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [status, setStatus] = useState<MissionStatus>('idle');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const playVictorySound = useSound('/sounds/victory.mp3');
+  const playMissionPassedSound = useSound('/sounds/missionPassed.mp3');
   const [completedMissions, setCompletedMissions] = useState<CompletedMission[]>([]);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -108,7 +108,7 @@ export function MissionTimer() {
   
   const handleCompletion = (success: boolean) => {
     if (success) {
-      playVictorySound();
+      playMissionPassedSound();
       setCompletedMissions(prev => [
         { 
           id: Date.now().toString(),
