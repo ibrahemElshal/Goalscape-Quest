@@ -1,7 +1,7 @@
 // src/components/mission-timer.tsx
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,7 +74,11 @@ export function MissionTimer() {
     if(typeof window !== 'undefined'){
       const savedMissions = localStorage.getItem('completedMissions');
       if (savedMissions) {
-        setCompletedMissions(JSON.parse(savedMissions));
+        try {
+            setCompletedMissions(JSON.parse(savedMissions));
+        } catch {
+            setCompletedMissions([]);
+        }
       }
     }
   }, []);
@@ -84,6 +88,27 @@ export function MissionTimer() {
       localStorage.setItem('completedMissions', JSON.stringify(completedMissions));
     }
   }, [completedMissions, isMounted]);
+
+  const handleCompletion = useCallback((success: boolean) => {
+    if (success) {
+      playMissionPassedSound();
+      setCompletedMissions(prev => [
+        {
+          id: Date.now().toString(),
+          description: mission,
+          durationMs: durationMinutes * 60000,
+          timestamp: Date.now()
+        },
+        ...prev
+      ]);
+    }
+    setStatus(success ? 'passed' : 'failed');
+    setTimeout(() => {
+        setStatus('idle');
+        setMission('');
+        setDurationMinutes(10);
+    }, 3000);
+  }, [mission, durationMinutes, playMissionPassedSound]);
 
   useEffect(() => {
     if (status === 'running' && secondsRemaining > 0) {
@@ -97,34 +122,13 @@ export function MissionTimer() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [status, secondsRemaining]);
+  }, [status, secondsRemaining, handleCompletion]);
 
   const handleStart = () => {
     if (mission.trim() && durationMinutes > 0) {
       setSecondsRemaining(durationMinutes * 60);
       setStatus('running');
     }
-  };
-  
-  const handleCompletion = (success: boolean) => {
-    if (success) {
-      playMissionPassedSound();
-      setCompletedMissions(prev => [
-        { 
-          id: Date.now().toString(),
-          description: mission, 
-          durationMs: durationMinutes * 60000,
-          timestamp: Date.now()
-        }, 
-        ...prev
-      ]);
-    }
-    setStatus(success ? 'passed' : 'failed');
-    setTimeout(() => {
-        setStatus('idle');
-        setMission('');
-        setDurationMinutes(10);
-    }, 3000);
   };
   
   const handleCancel = () => {
@@ -193,7 +197,7 @@ export function MissionTimer() {
                         </div>
                     </div>
                     <div className="flex gap-4 pt-2">
-                        <Button onClick={handleStart} size="lg" className="rounded-full w-48 bg-amber-500 hover:bg-amber-600 text-white">
+                        <Button onClick={handleStart} size="lg" className="rounded-full w-48 bg-amber-500 hover:bg-amber-600 text-white" disabled={!mission.trim() || durationMinutes <= 0}>
                             <Play className="mr-2 h-5 w-5" /> Start Mission
                         </Button>
                         <Button onClick={handleReset} variant="outline" size="lg" className="rounded-full">
