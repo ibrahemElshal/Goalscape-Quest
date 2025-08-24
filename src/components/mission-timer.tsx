@@ -6,8 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Rocket, Play, RotateCcw, X, Check, ShieldOff, ShieldCheck } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Rocket, Play, RotateCcw, X, Check, ShieldOff, ShieldCheck, Trash2, ListX } from 'lucide-react';
+import { cn, formatMilliseconds } from '@/lib/utils';
+import { useSound } from '@/hooks/use-sound';
+import { ScrollArea } from './ui/scroll-area';
+import { Separator } from './ui/separator';
 
 const formatTime = (seconds: number): string => {
   const minutes = Math.floor(seconds / 60);
@@ -16,6 +19,13 @@ const formatTime = (seconds: number): string => {
 };
 
 type MissionStatus = 'idle' | 'running' | 'passed' | 'failed';
+
+interface CompletedMission {
+    id: string;
+    description: string;
+    durationMs: number;
+    timestamp: number;
+}
 
 const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
   const isPassed = status === 'passed';
@@ -26,15 +36,15 @@ const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
   const borderColorClass = isPassed ? 'border-green-400/50' : 'border-red-400/50';
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 animate-fade-in">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
       <div className={cn(
-        "flex flex-col items-center gap-6 rounded-2xl p-8 border-2 shadow-2xl animate-zoom-in",
+        "flex flex-col items-center gap-6 rounded-2xl p-8 border-2 shadow-2xl animate-enhanced-zoom-in",
         bgColorClass,
         borderColorClass
       )}
         style={{
-          textShadow: `0 0 15px ${isPassed ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.5)'}`,
-          boxShadow: `0 0 30px -5px ${isPassed ? 'rgba(52, 211, 153, 0.3)' : 'rgba(248, 113, 113, 0.3)'}`
+          textShadow: `0 0 20px ${isPassed ? 'rgba(52, 211, 153, 0.6)' : 'rgba(248, 113, 113, 0.6)'}`,
+          boxShadow: `0 0 40px -10px ${isPassed ? 'rgba(52, 211, 153, 0.4)' : 'rgba(248, 113, 113, 0.4)'}`
         }}
       >
         <div className={cn("animate-pulse", colorClass)}>
@@ -55,6 +65,25 @@ export function MissionTimer() {
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [status, setStatus] = useState<MissionStatus>('idle');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const playVictorySound = useSound('/sounds/victory.mp3');
+  const [completedMissions, setCompletedMissions] = useState<CompletedMission[]>([]);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+    if(typeof window !== 'undefined'){
+      const savedMissions = localStorage.getItem('completedMissions');
+      if (savedMissions) {
+        setCompletedMissions(JSON.parse(savedMissions));
+      }
+    }
+  }, []);
+  
+  useEffect(() => {
+    if (isMounted) {
+      localStorage.setItem('completedMissions', JSON.stringify(completedMissions));
+    }
+  }, [completedMissions, isMounted]);
 
   useEffect(() => {
     if (status === 'running' && secondsRemaining > 0) {
@@ -78,6 +107,18 @@ export function MissionTimer() {
   };
   
   const handleCompletion = (success: boolean) => {
+    if (success) {
+      playVictorySound();
+      setCompletedMissions(prev => [
+        { 
+          id: Date.now().toString(),
+          description: mission, 
+          durationMs: durationMinutes * 60000,
+          timestamp: Date.now()
+        }, 
+        ...prev
+      ]);
+    }
     setStatus(success ? 'passed' : 'failed');
     setTimeout(() => {
         setStatus('idle');
@@ -95,6 +136,14 @@ export function MissionTimer() {
       if (timerRef.current) clearInterval(timerRef.current);
       setStatus('idle');
   }
+
+  const removeMission = (id: string) => {
+    setCompletedMissions(prev => prev.filter(m => m.id !== id));
+  };
+  
+  const clearAllMissions = () => {
+    setCompletedMissions([]);
+  };
 
   const renderContent = () => {
     switch(status) {
@@ -168,17 +217,56 @@ export function MissionTimer() {
           {renderContent()}
         </CardContent>
       </Card>
+      
+      {completedMissions.length > 0 && isMounted && (
+        <Card className="shadow-xl border-l-4 border-gray-400 transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover mt-6">
+          <CardHeader>
+             <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
+                <span className="flex items-center gap-2">
+                  <Check className="h-7 w-7 text-gray-400" /> Missions Accomplished
+                </span>
+                <Button onClick={clearAllMissions} variant="outline" size="sm" className="text-xs">
+                  <ListX className="mr-1.5 h-4 w-4" /> Clear All
+                </Button>
+              </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-[200px] w-full rounded-md border p-3">
+              <ul className="space-y-3">
+                {completedMissions.map((m) => (
+                  <li key={m.id} className="flex justify-between items-center group p-2 rounded-md hover:bg-muted/50">
+                    <div>
+                      <p className="font-semibold">{m.description}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Duration: {formatMilliseconds(m.durationMs, true)}
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => removeMission(m.id)}
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+      )}
 
       {(status === 'passed' || status === 'failed') && <ResultPopup status={status} />}
        <style jsx>{`
             @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
             .animate-fade-in { animation: fade-in 0.5s ease-in-out forwards; }
             
-            @keyframes zoom-in {
-              from { transform: scale(0.8); opacity: 0; }
-              to { transform: scale(1); opacity: 1; }
+            @keyframes enhanced-zoom-in {
+              from { transform: scale(0.7) translateY(20px); opacity: 0; }
+              to { transform: scale(1) translateY(0); opacity: 1; }
             }
-            .animate-zoom-in { animation: zoom-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+            .animate-enhanced-zoom-in { animation: enhanced-zoom-in 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
        `}</style>
     </>
   );
