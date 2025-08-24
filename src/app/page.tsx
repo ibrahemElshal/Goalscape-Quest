@@ -1,4 +1,5 @@
 
+
 // src/app/page.tsx
 'use client';
 
@@ -15,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -34,6 +35,7 @@ import type { RegretEntry } from '@/types/regret';
 import { GoalOrientedTimer } from '@/components/goal-oriented-timer';
 import { CostOfDistraction } from '@/components/cost-of-distraction';
 import { ConcentrationTimer } from '@/components/concentration-timer';
+import { MissionTimer } from '@/components/mission-timer';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -663,6 +665,10 @@ export default function Home() {
 
         <div className="my-6 md:my-8">
             <ConcentrationTimer />
+        </div>
+
+        <div className="my-6 md:my-8">
+            <MissionTimer />
         </div>
 
         <div className="my-6 md:my-8">
