@@ -1,5 +1,3 @@
-
-
 // src/app/page.tsx
 'use client';
 
@@ -16,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -37,6 +35,7 @@ import { CostOfDistraction } from '@/components/cost-of-distraction';
 import { ConcentrationTimer } from '@/components/concentration-timer';
 import { MissionTimer } from '@/components/mission-timer';
 import { ProductivityBalance } from '@/components/productivity-balance';
+import { TaskScheduler } from '@/components/task-scheduler';
 
 const LOCAL_STORAGE_GOALS = 'goals';
 const LOCAL_STORAGE_COMPLETED_GOALS = 'completedGoals';
@@ -646,6 +645,10 @@ export default function Home() {
 
       <AddGoalForm onAddGoal={addGoal} />
 
+      <div className="my-6 md:my-8">
+        <TaskScheduler />
+      </div>
+
       <div className="my-6 md:my-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
           <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:scale-[1.02] rounded-xl card-interactive-hover">
             <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><TimerIcon className="h-7 w-7 text-primary animate-spin-slow" /> Focus Zone Timer</CardTitle></CardHeader>
@@ -789,5 +792,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
