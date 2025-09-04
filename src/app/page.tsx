@@ -39,7 +39,7 @@ import { MissionTimer } from '@/components/mission-timer';
 import { ProductivityBalance } from '@/components/productivity-balance';
 import { TaskScheduler } from '@/components/task-scheduler';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Skill } from '@/types/skill';
+import type { Skill, Condition } from '@/types/skill';
 import { SkillTree } from '@/components/skill-tree';
 
 
@@ -392,23 +392,21 @@ export default function Home() {
 
   }, [accumulatedStudiedMs, accumulatedWastedMs, firstWakeUpTime, theme, isMounted]);
 
-  const handleIncrementSkillCondition = (skillId: string, conditionIndex: number) => {
+  const handleIncrementSkillCondition = useCallback((skillId: string, conditionIndex: number) => {
     setSkills(prevSkills => {
-        const newSkills = [...prevSkills];
-        const skillToUpdateIndex = newSkills.findIndex(s => s.id === skillId);
+        const newSkills = JSON.parse(JSON.stringify(prevSkills));
+        const skillToUpdateIndex = newSkills.findIndex((s: Skill) => s.id === skillId);
 
         if (skillToUpdateIndex === -1) return prevSkills;
         
-        const skillToUpdate = { ...newSkills[skillToUpdateIndex] };
-        const conditionToUpdate = { ...skillToUpdate.conditions[conditionIndex] };
+        const skillToUpdate = newSkills[skillToUpdateIndex];
+        const conditionToUpdate = skillToUpdate.conditions[conditionIndex];
 
         if (conditionToUpdate.current < conditionToUpdate.target) {
             conditionToUpdate.current += 1;
-            skillToUpdate.conditions[conditionIndex] = conditionToUpdate;
 
-            // Check if dependencies are met
-            const dependenciesMet = !skillToUpdate.dependencies || skillToUpdate.dependencies.every(depId => {
-                const dependencySkill = newSkills.find(s => s.id === depId);
+            const dependenciesMet = !skillToUpdate.dependencies || skillToUpdate.dependencies.every((depId: string) => {
+                const dependencySkill = newSkills.find((s: Skill) => s.id === depId);
                 return dependencySkill && dependencySkill.status === 'unlocked';
             });
 
@@ -416,8 +414,7 @@ export default function Home() {
                 skillToUpdate.status = 'in_progress';
             }
 
-            // Check if all conditions are now met
-            const allConditionsMet = skillToUpdate.conditions.every(c => c.current >= c.target);
+            const allConditionsMet = skillToUpdate.conditions.every((c: Condition) => c.current >= c.target);
             if (allConditionsMet && skillToUpdate.status !== 'unlocked') {
                 skillToUpdate.status = 'unlocked';
                 toast({
@@ -430,39 +427,32 @@ export default function Home() {
             return newSkills;
         }
 
-        return prevSkills; // No change if condition is already at target
+        return prevSkills;
     });
-  };
+  }, [toast]);
 
   const updateSkillOnGoalCompletion = useCallback((goalText: string) => {
-    const skillsCopy: Skill[] = JSON.parse(JSON.stringify(skills));
-    let wasUpdated = false;
-  
-    const skillToUpdate = skillsCopy.find(skill => {
-      if (skill.status === 'unlocked') return false;
-      const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
-        const dependencySkill = skillsCopy.find(s => s.id === depId);
-        return dependencySkill && dependencySkill.status === 'unlocked';
-      });
-      if (!dependenciesMet) return false;
-      return skill.conditions.some(condition =>
-        condition.type === 'task_completion' &&
-        goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
-        condition.current < condition.target
-      );
-    });
+      skills.forEach(skill => {
+          if (skill.status === 'unlocked') return;
 
-    if (skillToUpdate) {
-        const conditionIndexToUpdate = skillToUpdate.conditions.findIndex(condition => 
-            condition.type === 'task_completion' &&
-            goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
-            condition.current < condition.target
-        );
-        if (conditionIndexToUpdate !== -1) {
-            handleIncrementSkillCondition(skillToUpdate.id, conditionIndexToUpdate);
-        }
-    }
-  }, [skills, toast]);
+          const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
+              const dependencySkill = skills.find(s => s.id === depId);
+              return dependencySkill && dependencySkill.status === 'unlocked';
+          });
+
+          if (!dependenciesMet) return;
+
+          skill.conditions.forEach((condition, index) => {
+              if (
+                  condition.type === 'task_completion' &&
+                  goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
+                  condition.current < condition.target
+              ) {
+                  handleIncrementSkillCondition(skill.id, index);
+              }
+          });
+      });
+  }, [skills, handleIncrementSkillCondition]);
 
 
   const addGoal = (text: string, approximateTimeMinutes?: number) => {
