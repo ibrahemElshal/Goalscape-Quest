@@ -435,60 +435,31 @@ export default function Home() {
   };
 
   const updateSkillOnGoalCompletion = useCallback((goalText: string) => {
+    const skillsCopy: Skill[] = JSON.parse(JSON.stringify(skills));
     let wasUpdated = false;
-    setSkills(prevSkills => {
-      const skillsCopy = JSON.parse(JSON.stringify(prevSkills));
-      skillsCopy.forEach((skill: Skill) => {
-        if (skill.status === 'unlocked') return;
+  
+    const skillToUpdate = skillsCopy.find(skill => {
+      if (skill.status === 'unlocked') return false;
+      const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
+        const dependencySkill = skillsCopy.find(s => s.id === depId);
+        return dependencySkill && dependencySkill.status === 'unlocked';
+      });
+      if (!dependenciesMet) return false;
+      return skill.conditions.some(condition =>
+        condition.type === 'task_completion' &&
+        goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
+        condition.current < condition.target
+      );
+    });
 
-        const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
-          const dependencySkill = skillsCopy.find((s: Skill) => s.id === depId);
-          return dependencySkill && dependencySkill.status === 'unlocked';
-        });
-
-        if (!dependenciesMet) return;
-
-        skill.conditions.forEach((condition, condIndex) => {
-          if (
+    if (skillToUpdate) {
+        const conditionIndexToUpdate = skillToUpdate.conditions.findIndex(condition => 
             condition.type === 'task_completion' &&
             goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
             condition.current < condition.target
-          ) {
-            // This is where the bug was. We just mark for update.
-            wasUpdated = true;
-          }
-        });
-      });
-      return prevSkills; // Don't update state here, let the handler do it.
-    });
-
-    if (wasUpdated) {
-        // Find which skill/condition to update and call the handler.
-        // This is a bit simplified; a more robust solution might pass the exact skill/condition.
-        // For now, we find the first match again.
-        const skillsToUpdate = skills.find(skill => {
-            if (skill.status === 'unlocked') return false;
-            const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
-                 const dependencySkill = skills.find(s => s.id === depId);
-                 return dependencySkill && dependencySkill.status === 'unlocked';
-            });
-            if (!dependenciesMet) return false;
-            return skill.conditions.some(condition => 
-                condition.type === 'task_completion' &&
-                goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
-                condition.current < condition.target
-            );
-        });
-
-        if (skillsToUpdate) {
-            const conditionIndexToUpdate = skillsToUpdate.conditions.findIndex(condition => 
-                condition.type === 'task_completion' &&
-                goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
-                condition.current < condition.target
-            );
-            if (conditionIndexToUpdate !== -1) {
-                handleIncrementSkillCondition(skillsToUpdate.id, conditionIndexToUpdate);
-            }
+        );
+        if (conditionIndexToUpdate !== -1) {
+            handleIncrementSkillCondition(skillToUpdate.id, conditionIndexToUpdate);
         }
     }
   }, [skills, toast]);
