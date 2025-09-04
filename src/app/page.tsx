@@ -1,3 +1,4 @@
+
 // src/app/page.tsx
 'use client';
 
@@ -396,10 +397,20 @@ export default function Home() {
       let skillsUpdated = false;
 
       newSkills.forEach((skill, skillIndex) => {
+        // Skip already unlocked skills
         if (skill.status === 'unlocked') return;
 
+        // Check if dependencies are met
+        const dependenciesMet = !skill.dependencies || skill.dependencies.every(depId => {
+            const dependencySkill = newSkills.find(s => s.id === depId);
+            return dependencySkill && dependencySkill.status === 'unlocked';
+        });
+
+        if (!dependenciesMet) return;
+
         skill.conditions.forEach((condition, condIndex) => {
-          if (condition.type === 'task_completion' && condition.description.includes(goalText) && condition.current < condition.target) {
+          // A simple text-matching logic. This could be improved.
+          if (condition.type === 'task_completion' && goalText.toLowerCase().includes(condition.description.toLowerCase()) && condition.current < condition.target) {
             newSkills[skillIndex].conditions[condIndex].current += 1;
             skillsUpdated = true;
 
@@ -547,6 +558,48 @@ export default function Home() {
   const deleteSkill = (skillId: string) => {
     setSkills(prev => prev.filter(s => s.id !== skillId));
   }
+
+  const handleIncrementSkillCondition = (skillId: string, conditionIndex: number) => {
+    setSkills(prevSkills => {
+        const newSkills = [...prevSkills];
+        const skillToUpdateIndex = newSkills.findIndex(s => s.id === skillId);
+
+        if (skillToUpdateIndex === -1) return prevSkills;
+        
+        const skillToUpdate = { ...newSkills[skillToUpdateIndex] };
+        const conditionToUpdate = { ...skillToUpdate.conditions[conditionIndex] };
+
+        if (conditionToUpdate.current < conditionToUpdate.target) {
+            conditionToUpdate.current += 1;
+            skillToUpdate.conditions[conditionIndex] = conditionToUpdate;
+
+            // Check if dependencies are met
+            const dependenciesMet = !skillToUpdate.dependencies || skillToUpdate.dependencies.every(depId => {
+                const dependencySkill = newSkills.find(s => s.id === depId);
+                return dependencySkill && dependencySkill.status === 'unlocked';
+            });
+
+            if (dependenciesMet && skillToUpdate.status === 'locked') {
+                skillToUpdate.status = 'in_progress';
+            }
+
+            // Check if all conditions are now met
+            const allConditionsMet = skillToUpdate.conditions.every(c => c.current >= c.target);
+            if (allConditionsMet && skillToUpdate.status !== 'unlocked') {
+                skillToUpdate.status = 'unlocked';
+                toast({
+                    title: '🎉 Skill Unlocked!',
+                    description: `You've mastered "${skillToUpdate.name}" and earned ${skillToUpdate.reward.skillPoints} points!`,
+                });
+            }
+
+            newSkills[skillToUpdateIndex] = skillToUpdate;
+            return newSkills;
+        }
+
+        return prevSkills; // No change if condition is already at target
+    });
+  };
 
 
   const resetAllDailyData = () => {
@@ -874,6 +927,7 @@ export default function Home() {
             updateSkill={updateSkill}
             deleteSkill={deleteSkill}
             existingSkillNames={skills.map(s => s.name)}
+            onIncrementCondition={handleIncrementSkillCondition}
           />
         </TabsContent>
 

@@ -1,3 +1,4 @@
+
 // src/components/skill-tree.tsx
 'use client';
 
@@ -7,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger, DialogContent } from '@/components/ui/dialog';
-import { Lock, Unlock, Zap, Trophy, GitBranch, Plus, Trash2, Settings2 } from 'lucide-react';
+import { Lock, Unlock, Zap, Trophy, GitBranch, Plus, Trash2, Settings2, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AddEditSkillDialog } from './add-edit-skill-dialog';
 
@@ -35,7 +36,7 @@ const skillStatusConfig = {
   },
 };
 
-const SkillCard = ({ skill, allSkills, onUpdate, onDelete }: { skill: Skill; allSkills: Skill[]; onUpdate: (skill: Skill) => void; onDelete: (skillId: string) => void; }) => {
+const SkillCard = ({ skill, allSkills, onUpdate, onDelete, onIncrementCondition }: { skill: Skill; allSkills: Skill[]; onUpdate: (skill: Skill) => void; onDelete: (skillId: string) => void; onIncrementCondition: (skillId: string, conditionIndex: number) => void; }) => {
   const {
     icon: StatusIcon,
     color,
@@ -110,11 +111,22 @@ const SkillCard = ({ skill, allSkills, onUpdate, onDelete }: { skill: Skill; all
             const progress = (condition.current / condition.target) * 100;
             return (
               <div key={index}>
-                <div className="text-xs font-medium text-muted-foreground mb-1 flex justify-between">
+                <div className="text-xs font-medium text-muted-foreground mb-1 flex justify-between items-center">
                   <span>{condition.description}</span>
-                  <span>
-                    {condition.current} / {condition.target}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span>
+                      {condition.current} / {condition.target}
+                    </span>
+                     <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-5 w-5 text-green-500 hover:bg-green-500/10"
+                        onClick={() => onIncrementCondition(skill.id, index)}
+                        disabled={condition.current >= condition.target || skill.status === 'unlocked'}
+                      >
+                        <PlusCircle className="h-4 w-4" />
+                      </Button>
+                  </div>
                 </div>
                 <Progress value={progress} indicatorClassName={cn(skillStatusConfig[skill.status].progressColor)} />
               </div>
@@ -145,9 +157,10 @@ interface SkillTreeProps {
   updateSkill: (skill: Skill) => void;
   deleteSkill: (skillId: string) => void;
   existingSkillNames: string[];
+  onIncrementCondition: (skillId: string, conditionIndex: number) => void;
 }
 
-export function SkillTree({ skills, addSkill, updateSkill, deleteSkill, existingSkillNames }: SkillTreeProps) {
+export function SkillTree({ skills, addSkill, updateSkill, deleteSkill, existingSkillNames, onIncrementCondition }: SkillTreeProps) {
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   return (
     <div className="space-y-6">
@@ -166,8 +179,10 @@ export function SkillTree({ skills, addSkill, updateSkill, deleteSkill, existing
                 </DialogTrigger>
                 <DialogContent>
                     <AddEditSkillDialog 
-                        onSave={(newSkill) => {
+                        onSave={(newSkillData) => {
+                            const newSkill = newSkillData as Omit<Skill, 'id' | 'status' | 'conditions'> & { conditions: Omit<Skill['conditions'][0], 'current'>[] };
                             addSkill(newSkill);
+                            setIsAddDialogOpen(false);
                         }}
                         onClose={() => setIsAddDialogOpen(false)}
                         existingSkillNames={existingSkillNames}
@@ -191,6 +206,7 @@ export function SkillTree({ skills, addSkill, updateSkill, deleteSkill, existing
             allSkills={skills}
             onUpdate={updateSkill}
             onDelete={deleteSkill}
+            onIncrementCondition={onIncrementCondition}
             />
         ))}
       </div>
