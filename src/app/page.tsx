@@ -766,7 +766,7 @@ export default function Home() {
   };
   const getProgressBarColor = (value: number): string => {
     const p = Math.max(0, Math.min(100, value)) / 100;
-    // From red (0) to yellow (60) to green (120)
+    // From red (0) to yellow (50) to green (100)
     const hue = p * 120;
     const saturation = p < 0.1 ? 70 : 60 + p * 30; // Desaturate at low values
     const lightness = 50 - (p * 5); // Slightly darken as it progresses
@@ -839,6 +839,18 @@ export default function Home() {
           : ( <p className="italic text-muted-foreground">Could not load quote.</p> )}
         </CardContent>
       </Card>
+      
+      {/* This component is now outside the tabs to run persistently */}
+      <WakeUpTimer 
+          isStudyActive={isStudyActive}
+          onStateChange={(state) => {
+              setFirstWakeUpTime(state.firstWakeUpTime);
+              setWakeUpLastTickTime(state.lastTickTime);
+              setAccumulatedStudiedMs(state.accumulatedStudiedMs);
+              setAccumulatedWastedMs(state.accumulatedWastedMs);
+          }}
+      />
+
 
       <Tabs defaultValue="dashboard" className="w-full">
         <TabsList className="grid w-full grid-cols-4 mb-6">
@@ -934,18 +946,6 @@ export default function Home() {
 
                <AchievementTracker currentSessionTitle={currentSessionTitle} currentTotalTitle={currentTotalTitle} earnedBadges={earnedBadges} totalStudyTimeMs={totalStudyTimeMs} />
               
-              <div className="md:col-span-2">
-                <WakeUpTimer 
-                    isStudyActive={isStudyActive}
-                    onStateChange={(state) => {
-                        setFirstWakeUpTime(state.firstWakeUpTime);
-                        setWakeUpLastTickTime(state.lastTickTime);
-                        setAccumulatedStudiedMs(state.accumulatedStudiedMs);
-                        setAccumulatedWastedMs(state.accumulatedWastedMs);
-                    }}
-                />
-              </div>
-
               <ProductivityBalance
                   studiedMs={accumulatedStudiedMs}
                   wastedMs={accumulatedWastedMs}
