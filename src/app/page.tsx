@@ -411,7 +411,7 @@ export default function Home() {
 
         // Check if all conditions are met
         const allConditionsMet = skill.conditions.every(c => c.current >= c.target);
-        if (allConditionsMet) {
+        if (allConditionsMet && skill.status !== 'unlocked') {
           newSkills[skillIndex].status = 'unlocked';
           toast({
             title: '🎉 Skill Unlocked!',
@@ -529,6 +529,24 @@ export default function Home() {
   const deleteRegret = (id: string) => {
     setRegrets(prev => prev.filter(r => r.id !== id));
   };
+
+  const addSkill = (newSkill: Omit<Skill, 'id' | 'status' | 'conditions'> & { conditions: Omit<Skill['conditions'][0], 'current'>[] }) => {
+    const skillToAdd: Skill = {
+      ...newSkill,
+      id: newSkill.name.toLowerCase().replace(/\s+/g, '_') + '_' + Date.now(),
+      status: 'locked',
+      conditions: newSkill.conditions.map(c => ({...c, current: 0})),
+    };
+    setSkills(prev => [...prev, skillToAdd]);
+  };
+
+  const updateSkill = (updatedSkill: Skill) => {
+    setSkills(prev => prev.map(s => s.id === updatedSkill.id ? updatedSkill : s));
+  };
+
+  const deleteSkill = (skillId: string) => {
+    setSkills(prev => prev.filter(s => s.id !== skillId));
+  }
 
 
   const resetAllDailyData = () => {
@@ -850,7 +868,13 @@ export default function Home() {
         </TabsContent>
         
         <TabsContent value="skills">
-            <SkillTree skills={skills} setSkills={setSkills} />
+          <SkillTree 
+            skills={skills} 
+            addSkill={addSkill}
+            updateSkill={updateSkill}
+            deleteSkill={deleteSkill}
+            existingSkillNames={skills.map(s => s.name)}
+          />
         </TabsContent>
 
         <TabsContent value="analytics">

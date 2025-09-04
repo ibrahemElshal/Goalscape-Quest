@@ -1,18 +1,15 @@
 // src/components/skill-tree.tsx
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { Skill } from '@/types/skill';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Lock, Unlock, Zap, Trophy, GitBranch } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTrigger, DialogContent } from '@/components/ui/dialog';
+import { Lock, Unlock, Zap, Trophy, GitBranch, Plus, Trash2, Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { AddEditSkillDialog } from './add-edit-skill-dialog';
 
 const skillStatusConfig = {
   locked: {
@@ -38,13 +35,15 @@ const skillStatusConfig = {
   },
 };
 
-const SkillCard = ({ skill, allSkills }: { skill: Skill; allSkills: Skill[] }) => {
+const SkillCard = ({ skill, allSkills, onUpdate, onDelete }: { skill: Skill; allSkills: Skill[]; onUpdate: (skill: Skill) => void; onDelete: (skillId: string) => void; }) => {
   const {
     icon: StatusIcon,
     color,
     bgColor,
     textColor,
   } = skillStatusConfig[skill.status];
+
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const dependenciesMet =
     !skill.dependencies ||
@@ -57,7 +56,7 @@ const SkillCard = ({ skill, allSkills }: { skill: Skill; allSkills: Skill[] }) =
   return (
     <Card
       className={cn(
-        'shadow-lg border-l-4 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1',
+        'shadow-lg border-l-4 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1 group',
         isLockedByDependency ? 'opacity-60 bg-muted/30' : bgColor,
         color
       )}
@@ -67,9 +66,28 @@ const SkillCard = ({ skill, allSkills }: { skill: Skill; allSkills: Skill[] }) =
           <span className="flex items-center gap-2.5 font-bold text-card-foreground">
             {skill.name}
           </span>
-          <div className={cn('flex items-center gap-1.5 text-sm font-semibold', textColor)}>
-            <StatusIcon className="h-5 w-5" />
-            <span>{skill.status.replace('_', ' ')}</span>
+          <div className="flex items-center gap-1">
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Settings2 className="h-4 w-4" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <AddEditSkillDialog
+                  skill={skill}
+                  onSave={onUpdate}
+                  onClose={() => setIsDialogOpen(false)}
+                  existingSkillNames={allSkills.map(s => s.name)}
+                />
+              </DialogContent>
+            </Dialog>
+            <Button variant="ghost" size="icon" onClick={() => onDelete(skill.id)} className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                <Trash2 className="h-4 w-4" />
+            </Button>
+            <div className={cn('flex items-center gap-1.5 text-sm font-semibold', textColor)}>
+                <StatusIcon className="h-5 w-5" />
+            </div>
           </div>
         </CardTitle>
       </CardHeader>
@@ -123,17 +141,39 @@ const SkillCard = ({ skill, allSkills }: { skill: Skill; allSkills: Skill[] }) =
 
 interface SkillTreeProps {
   skills: Skill[];
-  setSkills: React.Dispatch<React.SetStateAction<Skill[]>>;
+  addSkill: (newSkill: Omit<Skill, 'id' | 'status' | 'conditions'> & { conditions: Omit<Skill['conditions'][0], 'current'>[] }) => void;
+  updateSkill: (skill: Skill) => void;
+  deleteSkill: (skillId: string) => void;
+  existingSkillNames: string[];
 }
 
-export function SkillTree({ skills, setSkills }: SkillTreeProps) {
+export function SkillTree({ skills, addSkill, updateSkill, deleteSkill, existingSkillNames }: SkillTreeProps) {
+    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   return (
     <div className="space-y-6">
       <Card className="shadow-xl border-l-4 border-purple-500 bg-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-xl font-bold text-card-foreground">
-            <GitBranch className="h-6 w-6 text-purple-500" />
-            Skill Progression
+          <CardTitle className="flex items-center justify-between text-xl font-bold text-card-foreground">
+            <span className="flex items-center gap-2">
+                <GitBranch className="h-6 w-6 text-purple-500" />
+                Skill Progression
+            </span>
+             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                <DialogTrigger asChild>
+                    <Button>
+                        <Plus className="mr-2 h-4 w-4" /> Add New Skill
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <AddEditSkillDialog 
+                        onSave={(newSkill) => {
+                            addSkill(newSkill);
+                        }}
+                        onClose={() => setIsAddDialogOpen(false)}
+                        existingSkillNames={existingSkillNames}
+                    />
+                </DialogContent>
+            </Dialog>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -145,7 +185,13 @@ export function SkillTree({ skills, setSkills }: SkillTreeProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {skills.map(skill => (
-          <SkillCard key={skill.id} skill={skill} allSkills={skills} />
+          <SkillCard 
+            key={skill.id} 
+            skill={skill} 
+            allSkills={skills}
+            onUpdate={updateSkill}
+            onDelete={deleteSkill}
+            />
         ))}
       </div>
     </div>
