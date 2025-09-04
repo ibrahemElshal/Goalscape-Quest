@@ -1,10 +1,9 @@
 // src/components/skill-tree.tsx
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { Skill } from '@/types/skill';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Lock, Unlock, Zap, Trophy, GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -122,75 +121,12 @@ const SkillCard = ({ skill, allSkills }: { skill: Skill; allSkills: Skill[] }) =
   );
 };
 
-
-// Dummy data for initial setup
-const initialSkills: Skill[] = [
-  {
-    id: 'os_concepts',
-    name: 'Operating Systems Basics',
-    description: 'Understand core OS concepts by completing textbook chapters.',
-    conditions: [
-      {
-        type: 'task_completion',
-        description: 'Finish chapters of "Operating System Concepts"',
-        target: 13,
-        current: 0,
-      },
-    ],
-    reward: { badge: 'OS Novice', skillPoints: 100 },
-    status: 'locked',
-    level: 'Beginner',
-  },
-  {
-    id: 'js_mastery',
-    name: 'JavaScript Fundamentals',
-    description: 'Master the fundamentals of JavaScript by solving coding challenges.',
-    conditions: [
-        {
-            type: 'task_completion',
-            description: 'Solve JS coding problems',
-            target: 20,
-            current: 0,
-        }
-    ],
-    reward: { badge: 'JS Apprentice', skillPoints: 150 },
-    status: 'locked',
-    level: 'Beginner',
-  },
-   {
-    id: 'advanced_os',
-    name: 'Advanced OS',
-    description: 'Dive deep into advanced topics like distributed systems and security.',
-    dependencies: ['os_concepts'],
-    conditions: [
-        {
-            type: 'task_completion',
-            description: 'Complete advanced OS assignments',
-            target: 5,
-            current: 0,
-        },
-    ],
-    reward: { badge: 'OS Adept', skillPoints: 250 },
-    status: 'locked',
-    level: 'Intermediate',
-  },
-];
-
-
 interface SkillTreeProps {
   skills: Skill[];
   setSkills: React.Dispatch<React.SetStateAction<Skill[]>>;
 }
 
 export function SkillTree({ skills, setSkills }: SkillTreeProps) {
-    
-    // Initialize with default skills if none are loaded
-    useEffect(() => {
-        if (skills.length === 0) {
-            setSkills(initialSkills);
-        }
-    }, [skills, setSkills]);
-
   return (
     <div className="space-y-6">
       <Card className="shadow-xl border-l-4 border-purple-500 bg-card">

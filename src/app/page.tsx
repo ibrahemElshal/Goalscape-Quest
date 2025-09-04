@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -64,6 +64,59 @@ const LOCAL_STORAGE_SKILLS = 'goalscapeSkills';
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
 const DEFAULT_HOURLY_RATE = 20;
 type ProductivityMode = 'guilt' | 'motivational';
+
+// Static data for initial skill tree setup
+const initialSkills: Skill[] = [
+  {
+    id: 'os_concepts',
+    name: 'Operating Systems Basics',
+    description: 'Understand core OS concepts by completing textbook chapters.',
+    conditions: [
+      {
+        type: 'task_completion',
+        description: 'Finish chapters of "Operating System Concepts"',
+        target: 13,
+        current: 0,
+      },
+    ],
+    reward: { badge: 'OS Novice', skillPoints: 100 },
+    status: 'locked',
+    level: 'Beginner',
+  },
+  {
+    id: 'js_mastery',
+    name: 'JavaScript Fundamentals',
+    description: 'Master the fundamentals of JavaScript by solving coding challenges.',
+    conditions: [
+        {
+            type: 'task_completion',
+            description: 'Solve JS coding problems',
+            target: 20,
+            current: 0,
+        }
+    ],
+    reward: { badge: 'JS Apprentice', skillPoints: 150 },
+    status: 'locked',
+    level: 'Beginner',
+  },
+   {
+    id: 'advanced_os',
+    name: 'Advanced OS',
+    description: 'Dive deep into advanced topics like distributed systems and security.',
+    dependencies: ['os_concepts'],
+    conditions: [
+        {
+            type: 'task_completion',
+            description: 'Complete advanced OS assignments',
+            target: 5,
+            current: 0,
+        },
+    ],
+    reward: { badge: 'OS Adept', skillPoints: 250 },
+    status: 'locked',
+    level: 'Intermediate',
+  },
+];
 
 
 export default function Home() {
@@ -167,7 +220,15 @@ export default function Home() {
 
     const storedSkills = localStorage.getItem(LOCAL_STORAGE_SKILLS);
     if (storedSkills) {
-      try { setSkills(JSON.parse(storedSkills)); } catch (e) { console.error("Error parsing skills:", e); }
+      try { 
+        const parsedSkills = JSON.parse(storedSkills);
+        setSkills(parsedSkills.length > 0 ? parsedSkills : initialSkills);
+      } catch (e) { 
+        console.error("Error parsing skills:", e); 
+        setSkills(initialSkills);
+      }
+    } else {
+      setSkills(initialSkills);
     }
 
 
@@ -717,7 +778,7 @@ export default function Home() {
         <TabsList className="grid w-full grid-cols-4 mb-6">
           <TabsTrigger value="dashboard"><LayoutGrid className="h-4 w-4 mr-2" />Dashboard & Quests</TabsTrigger>
           <TabsTrigger value="focus"><TimerIcon className="h-4 w-4 mr-2" />Focus Tools</TabsTrigger>
-           <TabsTrigger value="skills"><SkillIcon className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
+           <TabsTrigger value="skills"><GitBranch className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
           <TabsTrigger value="analytics"><BarChart3 className="h-4 w-4 mr-2" />Analytics & Planning</TabsTrigger>
         </TabsList>
 
