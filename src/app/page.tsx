@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -432,6 +432,10 @@ export default function Home() {
   }, [toast]);
 
   const updateSkillOnGoalCompletion = useCallback((goalText: string) => {
+      const lowerCaseGoalText = goalText.toLowerCase();
+      
+      const skillsToUpdate: { skillId: string; conditionIndex: number }[] = [];
+
       skills.forEach(skill => {
           if (skill.status === 'unlocked') return;
 
@@ -445,13 +449,19 @@ export default function Home() {
           skill.conditions.forEach((condition, index) => {
               if (
                   condition.type === 'task_completion' &&
-                  goalText.toLowerCase().includes(condition.description.toLowerCase()) &&
+                  lowerCaseGoalText.includes(condition.description.toLowerCase()) &&
                   condition.current < condition.target
               ) {
-                  handleIncrementSkillCondition(skill.id, index);
+                  skillsToUpdate.push({ skillId: skill.id, conditionIndex: index });
               }
           });
       });
+
+      if (skillsToUpdate.length > 0) {
+        skillsToUpdate.forEach(update => {
+            handleIncrementSkillCondition(update.skillId, update.conditionIndex);
+        });
+      }
   }, [skills, handleIncrementSkillCondition]);
 
 
@@ -755,7 +765,12 @@ export default function Home() {
     return theme === 'light' ? <Moon className="h-5 w-5 text-accent" /> : <Sun className="h-5 w-5 text-accent" />;
   };
   const getProgressBarColor = (value: number): string => {
-    const p = Math.max(0, Math.min(100, value)) / 100; const hue = p * 120; return `hsl(${hue}, 70%, 50%)`;
+    const p = Math.max(0, Math.min(100, value)) / 100;
+    // From red (0) to yellow (60) to green (120)
+    const hue = p * 120;
+    const saturation = p < 0.1 ? 70 : 60 + p * 30; // Desaturate at low values
+    const lightness = 50 - (p * 5); // Slightly darken as it progresses
+    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
   };
   const studyTimeProgress = dailyGoalStudyTime > 0 ? Math.min(100, Math.round((achievedStudyTimeTodayMs / (dailyGoalStudyTime * 60 * 1000)) * 100)) : 0;
 
