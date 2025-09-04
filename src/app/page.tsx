@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -37,6 +37,8 @@ import { MissionTimer } from '@/components/mission-timer';
 import { ProductivityBalance } from '@/components/productivity-balance';
 import { TaskScheduler } from '@/components/task-scheduler';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { Skill } from '@/types/skill';
+import { SkillTree } from '@/components/skill-tree';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -56,6 +58,7 @@ const LOCAL_STORAGE_PRODUCTIVITY_MODE = 'goalscapeProductivityMode';
 const LOCAL_STORAGE_REGRETS = 'goalscapeRegrets';
 const LOCAL_STORAGE_REMIND_WITH_REGRETS = 'goalscapeRemindWithRegrets';
 const LOCAL_STORAGE_HOURLY_RATE = 'goalscapeHourlyRate';
+const LOCAL_STORAGE_SKILLS = 'goalscapeSkills';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -105,6 +108,7 @@ export default function Home() {
   const [isReflectionLoading, setIsReflectionLoading] = useState<boolean>(false);
   const [remindWithRegrets, setRemindWithRegrets] = useState<boolean>(false);
   const [hourlyRate, setHourlyRate] = useState<number>(DEFAULT_HOURLY_RATE);
+  const [skills, setSkills] = useState<Skill[]>([]);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -160,6 +164,11 @@ export default function Home() {
     
     const storedRemindWithRegrets = localStorage.getItem(LOCAL_STORAGE_REMIND_WITH_REGRETS);
     setRemindWithRegrets(storedRemindWithRegrets === 'true');
+
+    const storedSkills = localStorage.getItem(LOCAL_STORAGE_SKILLS);
+    if (storedSkills) {
+      try { setSkills(JSON.parse(storedSkills)); } catch (e) { console.error("Error parsing skills:", e); }
+    }
 
 
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
@@ -260,6 +269,7 @@ export default function Home() {
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_GOALS, JSON.stringify(goals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving goals:", error); } }, [goals, isMounted, completedGoals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_REGRETS, JSON.stringify(regrets)); } catch (error) { console.error("Error saving regrets:", error); } }, [regrets, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_SKILLS, JSON.stringify(skills)); } catch (error) { console.error("Error saving skills:", error); } }, [skills, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_TOTAL_STUDY_TIME, totalStudyTimeMs.toString()); }, [totalStudyTimeMs, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_EARNED_BADGES, JSON.stringify(earnedBadges)); } catch (error) { console.error("Error saving badges:", error); } }, [earnedBadges, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString()); }, [dailyGoalStudyTime, isMounted]);
@@ -319,6 +329,39 @@ export default function Home() {
 
   }, [accumulatedStudiedMs, accumulatedWastedMs, firstWakeUpTime, theme, isMounted]);
 
+  const updateSkillOnGoalCompletion = useCallback((goalText: string) => {
+    setSkills(prevSkills => {
+      const newSkills = [...prevSkills];
+      let skillsUpdated = false;
+
+      newSkills.forEach((skill, skillIndex) => {
+        if (skill.status === 'unlocked') return;
+
+        skill.conditions.forEach((condition, condIndex) => {
+          if (condition.type === 'task_completion' && condition.description.includes(goalText) && condition.current < condition.target) {
+            newSkills[skillIndex].conditions[condIndex].current += 1;
+            skillsUpdated = true;
+
+            if (newSkills[skillIndex].status === 'locked') {
+              newSkills[skillIndex].status = 'in_progress';
+            }
+          }
+        });
+
+        // Check if all conditions are met
+        const allConditionsMet = skill.conditions.every(c => c.current >= c.target);
+        if (allConditionsMet) {
+          newSkills[skillIndex].status = 'unlocked';
+          toast({
+            title: '🎉 Skill Unlocked!',
+            description: `You've mastered "${skill.name}" and earned ${skill.reward.skillPoints} points!`,
+          });
+        }
+      });
+
+      return skillsUpdated ? newSkills : prevSkills;
+    });
+  }, [toast]);
 
   const addGoal = (text: string, approximateTimeMinutes?: number) => {
     const newGoal: Goal = { 
@@ -331,14 +374,25 @@ export default function Home() {
     };
     setGoals(prev => [newGoal, ...prev]);
   };
+
   const toggleGoal = (id: string) => {
     let goalToMove: Goal | undefined; let sourceList: 'today' | 'completed' | undefined;
     const todayGoal = goals.find(g => g.id === id); if (todayGoal) { goalToMove = { ...todayGoal }; sourceList = 'today'; }
     else { const completedGoal = completedGoals.find(g => g.id === id); if (completedGoal) { goalToMove = { ...completedGoal }; sourceList = 'completed'; } }
     if (!goalToMove || !sourceList) return; const isCompleting = sourceList === 'today'; goalToMove.completed = isCompleting;
     if (goalToMove.subtasks) { goalToMove.subtasks = goalToMove.subtasks.map(st => ({ ...st, completed: isCompleting })); }
-    if (isCompleting) { setGoals(prev => prev.filter(g => g.id !== id)); setCompletedGoals(prev => [goalToMove!, ...prev]); }
-    else { setCompletedGoals(prev => prev.filter(g => g.id !== id)); setGoals(prev => [goalToMove!, ...prev]); }
+    
+    if (isCompleting) { 
+      setGoals(prev => prev.filter(g => g.id !== id)); 
+      setCompletedGoals(prev => [goalToMove!, ...prev]); 
+      updateSkillOnGoalCompletion(goalToMove.text);
+      if (goalToMove.subtasks) {
+        goalToMove.subtasks.forEach(st => updateSkillOnGoalCompletion(st.text));
+      }
+    } else { 
+      setCompletedGoals(prev => prev.filter(g => g.id !== id)); 
+      setGoals(prev => [goalToMove!, ...prev]); 
+    }
   };
   const deleteGoal = (id: string, listType: 'today' | 'completed') => {
     if (listType === 'today') setGoals(prev => prev.filter(g => g.id !== id)); else setCompletedGoals(prev => prev.filter(g => g.id !== id));
@@ -360,7 +414,21 @@ export default function Home() {
   const toggleSubtask = (goalId: string, subtaskId: string) => {
     let parentGoal: Goal | undefined; let parentListType: 'today' | 'completed' | undefined;
     parentGoal = goals.find(g => g.id === goalId); if (parentGoal) parentListType = 'today'; else { parentGoal = completedGoals.find(g => g.id === goalId); if (parentGoal) parentListType = 'completed'; }
-    if (!parentGoal || !parentListType) return; const updatedSubtasks = parentGoal.subtasks?.map(st => st.id === subtaskId ? { ...st, completed: !st.completed } : st) || [];
+    if (!parentGoal || !parentListType) return; 
+    
+    let toggledSubtask: Subtask | undefined;
+    const updatedSubtasks = parentGoal.subtasks?.map(st => {
+      if (st.id === subtaskId) {
+        toggledSubtask = { ...st, completed: !st.completed };
+        return toggledSubtask;
+      }
+      return st;
+    }) || [];
+
+    if (toggledSubtask?.completed) {
+      updateSkillOnGoalCompletion(toggledSubtask.text);
+    }
+
     const allSubtasksCompleted = updatedSubtasks.length > 0 && updatedSubtasks.every(st => st.completed); const updatedGoal: Goal = { ...parentGoal, subtasks: updatedSubtasks, completed: allSubtasksCompleted };
     if (allSubtasksCompleted && parentListType === 'today') { setGoals(prev => prev.filter(g => g.id !== goalId)); setCompletedGoals(prev => [updatedGoal, ...prev]); }
     else if (!allSubtasksCompleted && parentListType === 'completed') { setCompletedGoals(prev => prev.filter(g => g.id !== goalId)); setGoals(prev => [updatedGoal, ...prev]); }
@@ -646,9 +714,10 @@ export default function Home() {
       </Card>
 
       <Tabs defaultValue="dashboard" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-6">
+        <TabsList className="grid w-full grid-cols-4 mb-6">
           <TabsTrigger value="dashboard"><LayoutGrid className="h-4 w-4 mr-2" />Dashboard & Quests</TabsTrigger>
           <TabsTrigger value="focus"><TimerIcon className="h-4 w-4 mr-2" />Focus Tools</TabsTrigger>
+           <TabsTrigger value="skills"><SkillIcon className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
           <TabsTrigger value="analytics"><BarChart3 className="h-4 w-4 mr-2" />Analytics & Planning</TabsTrigger>
         </TabsList>
 
@@ -717,6 +786,10 @@ export default function Home() {
                   <ConcentrationTimer />
                </div>
           </div>
+        </TabsContent>
+        
+        <TabsContent value="skills">
+            <SkillTree skills={skills} setSkills={setSkills} />
         </TabsContent>
 
         <TabsContent value="analytics">
