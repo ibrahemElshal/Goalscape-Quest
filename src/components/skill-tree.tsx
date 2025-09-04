@@ -1,7 +1,7 @@
 // src/components/skill-tree.tsx
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { Skill } from '@/types/skill';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
