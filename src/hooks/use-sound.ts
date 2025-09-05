@@ -1,3 +1,4 @@
+
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -12,21 +13,23 @@ export const useSound = (soundUrl: string, volume: number = 0.5) => {
 
     useEffect(() => {
         // This effect runs only on the client side
-        const audioInstance = new Audio(soundUrl);
-        audioInstance.volume = volume;
-        setAudio(audioInstance);
-
-        // Preload the audio file to reduce delay on the first play
-        audioInstance.preload = 'auto';
-
-        return () => {
-            // Cleanup function to pause the audio and release resources
-            // when the component unmounts.
-            if (audioInstance) {
-                audioInstance.pause();
-            }
-            setAudio(null);
-        };
+        if (typeof window !== 'undefined') {
+            const audioInstance = new Audio(soundUrl);
+            audioInstance.volume = volume;
+            setAudio(audioInstance);
+    
+            // Preload the audio file to reduce delay on the first play
+            audioInstance.preload = 'auto';
+    
+            return () => {
+                // Cleanup function to pause the audio and release resources
+                // when the component unmounts.
+                if (audioInstance) {
+                    audioInstance.pause();
+                }
+                setAudio(null);
+            };
+        }
     }, [soundUrl, volume]);
 
     const playSound = useCallback(() => {
@@ -44,3 +47,4 @@ export const useSound = (soundUrl: string, volume: number = 0.5) => {
 
     return playSound;
 };
+
