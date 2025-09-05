@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Rocket, Play, RotateCcw, X, Check, ShieldOff, ShieldCheck, Trash2, ListX } from 'lucide-react';
+import { Rocket, Play, RotateCcw, X, Check, ShieldOff, ShieldCheck, Trash2, ListX, Award, Bomb } from 'lucide-react';
 import { cn, formatMilliseconds } from '@/lib/utils';
 import { useSound } from '@/hooks/use-sound';
 import { ScrollArea } from './ui/scroll-area';
@@ -27,9 +27,10 @@ interface CompletedMission {
     timestamp: number;
 }
 
-const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
+const ResultPopup = ({ status, reward, penalty }: { status: 'passed' | 'failed', reward?: string, penalty?: string }) => {
   const isPassed = status === 'passed';
   const text = isPassed ? 'MISSION PASSED' : 'MISSION FAILED';
+  const description = isPassed ? reward : penalty;
   const icon = isPassed ? <ShieldCheck className="h-16 w-16" /> : <ShieldOff className="h-16 w-16" />;
   const colorClass = isPassed ? 'text-green-400' : 'text-red-400';
   const bgColorClass = isPassed ? 'bg-green-500/10' : 'bg-red-500/10';
@@ -38,7 +39,7 @@ const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
       <div className={cn(
-        "flex flex-col items-center gap-6 rounded-2xl p-8 border-2 shadow-2xl animate-enhanced-zoom-in",
+        "flex flex-col items-center gap-6 rounded-2xl p-8 border-2 shadow-2xl animate-enhanced-zoom-in text-center",
         bgColorClass,
         borderColorClass
       )}
@@ -53,6 +54,11 @@ const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
         <h2 className={cn("text-4xl font-black tracking-widest uppercase", colorClass)}>
           {text}
         </h2>
+        {description && (
+            <p className={cn("text-lg font-semibold mt-2", isPassed ? 'text-green-200' : 'text-red-200')}>
+                {description}
+            </p>
+        )}
       </div>
     </div>
   );
@@ -62,6 +68,10 @@ const ResultPopup = ({ status }: { status: 'passed' | 'failed' }) => {
 export function MissionTimer() {
   const [mission, setMission] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(10);
+  const [reward, setReward] = useState('');
+  const [penalty, setPenalty] = useState('');
+  const [activeMission, setActiveMission] = useState({ description: '', reward: '', penalty: '' });
+
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [status, setStatus] = useState<MissionStatus>('idle');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -95,7 +105,7 @@ export function MissionTimer() {
       setCompletedMissions(prev => [
         {
           id: Date.now().toString(),
-          description: mission,
+          description: activeMission.description,
           durationMs: durationMinutes * 60000,
           timestamp: Date.now()
         },
@@ -106,9 +116,11 @@ export function MissionTimer() {
     setTimeout(() => {
         setStatus('idle');
         setMission('');
+        setReward('');
+        setPenalty('');
         setDurationMinutes(10);
     }, 3000);
-  }, [mission, durationMinutes, playMissionPassedSound]);
+  }, [activeMission.description, durationMinutes, playMissionPassedSound]);
 
   useEffect(() => {
     if (status === 'running' && secondsRemaining > 0) {
@@ -127,6 +139,7 @@ export function MissionTimer() {
   const handleStart = () => {
     if (mission.trim() && durationMinutes > 0) {
       setSecondsRemaining(durationMinutes * 60);
+      setActiveMission({ description: mission, reward, penalty });
       setStatus('running');
     }
   };
@@ -154,7 +167,7 @@ export function MissionTimer() {
         case 'running':
             return (
                 <div className="flex flex-col items-center gap-4 text-center animate-fade-in">
-                    <p className="text-lg font-semibold text-amber-500">{mission}</p>
+                    <p className="text-lg font-semibold text-amber-500">{activeMission.description}</p>
                     <p className="text-7xl font-mono font-bold text-foreground tabular-nums">
                         {formatTime(secondsRemaining)}
                     </p>
@@ -193,6 +206,33 @@ export function MissionTimer() {
                                 onChange={(e) => setDurationMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
                                 className="mt-1 w-32"
                                 min="1"
+                            />
+                        </div>
+                         <Separator />
+                        <div>
+                            <Label htmlFor="mission-reward" className="flex items-center gap-1.5">
+                               <Award size={14} className="text-green-500"/> Reward on Success
+                            </Label>
+                            <Input
+                                id="mission-reward"
+                                type="text"
+                                value={reward}
+                                onChange={(e) => setReward(e.target.value)}
+                                placeholder="e.g., A 15-minute break"
+                                className="mt-1"
+                            />
+                        </div>
+                         <div>
+                             <Label htmlFor="mission-penalty" className="flex items-center gap-1.5">
+                               <Bomb size={14} className="text-red-500"/> Penalty on Failure
+                            </Label>
+                            <Input
+                                id="mission-penalty"
+                                type="text"
+                                value={penalty}
+                                onChange={(e) => setPenalty(e.target.value)}
+                                placeholder="e.g., No phone for an hour"
+                                className="mt-1"
                             />
                         </div>
                     </div>
@@ -261,7 +301,7 @@ export function MissionTimer() {
         </Card>
       )}
 
-      {(status === 'passed' || status === 'failed') && <ResultPopup status={status} />}
+      {(status === 'passed' || status === 'failed') && <ResultPopup status={status} reward={activeMission.reward} penalty={activeMission.penalty} />}
        <style jsx>{`
             @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
             .animate-fade-in { animation: fade-in 0.5s ease-in-out forwards; }
