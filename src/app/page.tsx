@@ -1,5 +1,3 @@
-
-
 // src/app/page.tsx
 'use client';
 
@@ -16,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -41,6 +39,8 @@ import { TaskScheduler } from '@/components/task-scheduler';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Skill, Condition } from '@/types/skill';
 import { SkillTree } from '@/components/skill-tree';
+import type { StoreItem, Purchase } from '@/types/store';
+import { RewardsStore } from '@/components/rewards-store';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -61,6 +61,8 @@ const LOCAL_STORAGE_REGRETS = 'goalscapeRegrets';
 const LOCAL_STORAGE_REMIND_WITH_REGRETS = 'goalscapeRemindWithRegrets';
 const LOCAL_STORAGE_HOURLY_RATE = 'goalscapeHourlyRate';
 const LOCAL_STORAGE_SKILLS = 'goalscapeSkills';
+const LOCAL_STORAGE_STORE_ITEMS = 'goalscapeStoreItems';
+const LOCAL_STORAGE_PURCHASE_HISTORY = 'goalscapePurchaseHistory';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -164,6 +166,12 @@ export default function Home() {
   const [remindWithRegrets, setRemindWithRegrets] = useState<boolean>(false);
   const [hourlyRate, setHourlyRate] = useState<number>(DEFAULT_HOURLY_RATE);
   const [skills, setSkills] = useState<Skill[]>([]);
+  
+  // Store State
+  const [storeItems, setStoreItems] = useState<StoreItem[]>([]);
+  const [purchaseHistory, setPurchaseHistory] = useState<Purchase[]>([]);
+
+  const points = Math.floor(totalStudyTimeMs / 60000);
 
 
   const updateProgress = useCallback((currentGoals: Goal[], currentCompletedGoals: Goal[]) => {
@@ -231,6 +239,17 @@ export default function Home() {
       }
     } else {
       setSkills(initialSkills);
+    }
+
+    const storedStoreItems = localStorage.getItem(LOCAL_STORAGE_STORE_ITEMS);
+    if (storedStoreItems) {
+      try { setStoreItems(JSON.parse(storedStoreItems)); }
+      catch (e) { console.error("Error parsing store items:", e); }
+    }
+    const storedPurchaseHistory = localStorage.getItem(LOCAL_STORAGE_PURCHASE_HISTORY);
+    if (storedPurchaseHistory) {
+        try { setPurchaseHistory(JSON.parse(storedPurchaseHistory)); }
+        catch (e) { console.error("Error parsing purchase history:", e); }
     }
 
 
@@ -333,6 +352,8 @@ export default function Home() {
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_COMPLETED_GOALS, JSON.stringify(completedGoals)); updateProgress(goals, completedGoals); } catch (error) { console.error("Error saving completed goals:", error); } }, [completedGoals, isMounted, goals, updateProgress]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_REGRETS, JSON.stringify(regrets)); } catch (error) { console.error("Error saving regrets:", error); } }, [regrets, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_SKILLS, JSON.stringify(skills)); } catch (error) { console.error("Error saving skills:", error); } }, [skills, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_STORE_ITEMS, JSON.stringify(storeItems)); } catch (error) { console.error("Error saving store items:", error); } }, [storeItems, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_PURCHASE_HISTORY, JSON.stringify(purchaseHistory)); } catch (error) { console.error("Error saving purchase history:", error); } }, [purchaseHistory, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_TOTAL_STUDY_TIME, totalStudyTimeMs.toString()); }, [totalStudyTimeMs, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_EARNED_BADGES, JSON.stringify(earnedBadges)); } catch (error) { console.error("Error saving badges:", error); } }, [earnedBadges, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; localStorage.setItem(LOCAL_STORAGE_DAILY_GOAL_STUDY_TIME, dailyGoalStudyTime.toString()); }, [dailyGoalStudyTime, isMounted]);
@@ -589,6 +610,42 @@ export default function Home() {
     setSkills(prev => prev.filter(s => s.id !== skillId));
   }
 
+  const saveStoreItem = (itemData: Omit<StoreItem, 'id'>, id?: string) => {
+      if (id) {
+          setStoreItems(prev => prev.map(item => item.id === id ? { ...item, ...itemData} : item));
+          toast({ title: "✅ Reward Updated!", description: `"${itemData.name}" has been updated.`});
+      } else {
+          const newItem: StoreItem = { id: Date.now().toString(), ...itemData };
+          setStoreItems(prev => [...prev, newItem]);
+          toast({ title: "✨ New Reward Added!", description: `"${itemData.name}" is now available in the store.`});
+      }
+  }
+
+  const deleteStoreItem = (id: string) => {
+      const itemToDelete = storeItems.find(item => item.id === id);
+      if (itemToDelete) {
+        setStoreItems(prev => prev.filter(item => item.id !== id));
+        toast({ title: "🗑️ Reward Removed", description: `"${itemToDelete.name}" has been removed from the store.`, variant: 'destructive'});
+      }
+  }
+
+  const redeemStoreItem = (item: StoreItem) => {
+      const costInMs = item.price * 60000;
+      if (totalStudyTimeMs >= costInMs) {
+          setTotalStudyTimeMs(prev => prev - costInMs);
+          const newPurchase: Purchase = {
+              id: Date.now().toString(),
+              itemId: item.id,
+              name: item.name,
+              price: item.price,
+              timestamp: Date.now()
+          };
+          setPurchaseHistory(prev => [newPurchase, ...prev]);
+          toast({ title: "🎉 Reward Redeemed!", description: `You've successfully purchased "${item.name}". Enjoy!`});
+      } else {
+          toast({ title: "⚠️ Not Enough Points", description: `You need ${item.price} points, but you only have ${points}.`, variant: 'destructive'});
+      }
+  }
 
 
 
@@ -788,9 +845,16 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col p-4 md:p-8 bg-gradient-to-br from-background to-secondary/50 text-foreground transition-all duration-1500 ease-out">
       <header className="flex justify-between items-center mb-6 md:mb-10 border-b-2 border-primary/70 pb-4 shadow-md px-2 rounded-b-lg bg-card/50 backdrop-blur-sm">
-        <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
-          <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
-        </h1>
+        <div className="flex items-center gap-4">
+            <h1 className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight flex items-center gap-2 game-text-glow-primary">
+              <Star className="h-7 w-7 text-accent animate-pulse-glow" /> Goalscape Quest
+            </h1>
+            <div className="flex items-center gap-2 font-bold text-lg text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-full border-2 border-amber-500/30 shadow-md">
+                <Gem className="h-5 w-5" />
+                <span>{points}</span>
+                <span className="sr-only">Points</span>
+            </div>
+        </div>
         <TooltipProvider>
           <div className="flex items-center gap-1 md:gap-2">
               <TitleInfoPopover />
@@ -853,10 +917,11 @@ export default function Home() {
 
 
       <Tabs defaultValue="dashboard" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 mb-6">
+        <TabsList className="grid w-full grid-cols-5 mb-6">
           <TabsTrigger value="dashboard"><LayoutGrid className="h-4 w-4 mr-2" />Dashboard & Quests</TabsTrigger>
           <TabsTrigger value="focus"><TimerIcon className="h-4 w-4 mr-2" />Focus Tools</TabsTrigger>
-           <TabsTrigger value="skills"><GitBranch className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
+          <TabsTrigger value="skills"><GitBranch className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
+          <TabsTrigger value="store"><Store className="h-4 w-4 mr-2" />Rewards Store</TabsTrigger>
           <TabsTrigger value="analytics"><BarChart3 className="h-4 w-4 mr-2" />Analytics & Planning</TabsTrigger>
         </TabsList>
 
@@ -936,6 +1001,17 @@ export default function Home() {
             existingSkillNames={skills.map(s => s.name)}
             onIncrementCondition={handleIncrementSkillCondition}
           />
+        </TabsContent>
+        
+        <TabsContent value="store">
+            <RewardsStore
+                items={storeItems}
+                points={points}
+                purchaseHistory={purchaseHistory}
+                onSave={saveStoreItem}
+                onDelete={deleteStoreItem}
+                onRedeem={redeemStoreItem}
+            />
         </TabsContent>
 
         <TabsContent value="analytics">
