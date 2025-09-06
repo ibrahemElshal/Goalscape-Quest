@@ -138,5 +138,4 @@ export {
   AlertDialogDescription,
   AlertDialogAction,
   AlertDialogCancel,
-  buttonVariants // Export buttonVariants if it's intended to be used elsewhere
 }

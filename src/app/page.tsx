@@ -14,7 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -41,6 +41,7 @@ import type { Skill, Condition } from '@/types/skill';
 import { SkillTree } from '@/components/skill-tree';
 import type { StoreItem, Purchase } from '@/types/store';
 import { RewardsStore } from '@/components/rewards-store';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -170,6 +171,7 @@ export default function Home() {
   // Store State
   const [storeItems, setStoreItems] = useState<StoreItem[]>([]);
   const [purchaseHistory, setPurchaseHistory] = useState<Purchase[]>([]);
+  const [showResetPointsDialog, setShowResetPointsDialog] = useState(false);
 
   const points = Math.floor(totalStudyTimeMs / 60000);
 
@@ -647,6 +649,13 @@ export default function Home() {
       }
   }
 
+  const handleResetPoints = () => {
+      setTotalStudyTimeMs(0);
+      setPurchaseHistory([]); // Also clear purchase history
+      setEarnedBadges(prev => prev.filter(b => b.type !== 'total')); // Clear total time badges
+      toast({ title: "✨ Points Reset!", description: "Your points balance has been reset to zero." });
+      setShowResetPointsDialog(false);
+  }
 
 
   const resetAllDailyData = () => {
@@ -854,6 +863,18 @@ export default function Home() {
                 <span>{points}</span>
                 <span className="sr-only">Points</span>
             </div>
+            <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                         <Button onClick={() => setShowResetPointsDialog(true)} variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                           <RotateCcw className="h-4 w-4" />
+                         </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>Reset Points</p>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
         </div>
         <TooltipProvider>
           <div className="flex items-center gap-1 md:gap-2">
@@ -1074,6 +1095,22 @@ export default function Home() {
       </Tabs>
 
       <DailyResetDialog isOpen={showResetDialog} onReview={handleReviewGoals} onClear={handleClearGoals} onKeep={handleKeepGoals} />
+       <AlertDialog open={showResetPointsDialog} onOpenChange={setShowResetPointsDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will reset your points to zero. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleResetPoints} className={buttonVariants({ variant: "destructive" })}>
+                Reset Points
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
       <style jsx global>{`
         .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--foreground) / 0.1); }
         .dark .text-shadow-sm { text-shadow: 1px 1px 2px hsl(var(--background) / 0.2); }
