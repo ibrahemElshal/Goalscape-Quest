@@ -121,21 +121,25 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
   };
   
   if (!isMounted) {
-      return null; // Or a skeleton loader
+      return (
+        <Card className="shadow-xl border-l-4 border-muted-foreground/30 opacity-70 h-[130px] flex items-center justify-center">
+            <p className="text-muted-foreground italic">Loading Distraction Alarm...</p>
+        </Card>
+      );
   }
 
   return (
     <>
       <Card className={cn(
           "shadow-xl border-l-4 transition-all duration-300 bg-card hover:shadow-2xl rounded-xl card-interactive-hover",
-          isEnabled ? "border-yellow-500" : "border-muted-foreground/30 opacity-70"
+          isEnabled ? "border-yellow-500" : "border-muted-foreground/30 opacity-80"
       )}>
         <CardHeader>
           <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
-            <span className="flex items-center gap-2">
-              {isEnabled ? <Bell className="h-7 w-7 text-yellow-500" /> : <BellOff className="h-7 w-7 text-muted-foreground" />}
+            <button className="flex items-center gap-2 group" onClick={() => setIsEnabled(!isEnabled)} aria-label={isEnabled ? "Disable Distraction Alarm" : "Enable Distraction Alarm"}>
+              {isEnabled ? <Bell className="h-7 w-7 text-yellow-500 group-hover:animate-shake" /> : <BellOff className="h-7 w-7 text-muted-foreground group-hover:animate-shake" />}
               Distraction Alarm
-            </span>
+            </button>
              <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/30 hover:text-foreground">
@@ -192,7 +196,7 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
             <AlertDialogHeader>
                 <AlertDialogTitle className="flex flex-col items-center gap-4 text-2xl">
                     <div className="h-16 w-16 bg-destructive/10 rounded-full flex items-center justify-center">
-                        <Bell className="h-10 w-10 text-destructive animate-pulse" />
+                        <Bell className="h-10 w-10 text-destructive animate-shake" />
                     </div>
                     Time to Get Back to Work!
                 </AlertDialogTitle>
@@ -207,8 +211,16 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        <style jsx global>{`
+            @keyframes shake {
+              0%, 100% { transform: rotate(0deg); }
+              10%, 30%, 50%, 70%, 90% { transform: rotate(-10deg); }
+              20%, 40%, 60%, 80% { transform: rotate(10deg); }
+            }
+            .animate-shake {
+              animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            }
+        `}</style>
     </>
   );
 }
-
-    
