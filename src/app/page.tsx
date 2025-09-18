@@ -1,3 +1,4 @@
+
 // src/app/page.tsx
 'use client';
 
@@ -42,6 +43,7 @@ import { SkillTree } from '@/components/skill-tree';
 import type { StoreItem, Purchase } from '@/types/store';
 import { RewardsStore } from '@/components/rewards-store';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { DistractionAlarm } from '@/components/distraction-alarm';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -1010,6 +1012,9 @@ export default function Home() {
                <div className="md:col-span-2">
                   <ConcentrationTimer />
                </div>
+                <div className="md:col-span-2">
+                    <DistractionAlarm isStudyActive={isStudyActive} />
+                </div>
           </div>
         </TabsContent>
         
@@ -1125,3 +1130,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

@@ -1,0 +1,214 @@
+
+// src/components/distraction-alarm.tsx
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Switch } from '@/components/ui/switch';
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Bell, BellOff, Settings, VolumeX } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
+const LOCAL_STORAGE_KEY = 'distractionAlarmState';
+
+interface DistractionAlarmProps {
+  isStudyActive: boolean;
+}
+
+interface AlarmState {
+  isEnabled: boolean;
+  timeoutMinutes: number;
+}
+
+export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
+  const [isEnabled, setIsEnabled] = useState(true);
+  const [timeoutMinutes, setTimeoutMinutes] = useState(5);
+  const [isAlarmPlaying, setIsAlarmPlaying] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const { toast } = useToast();
+
+  // Load state from local storage on mount
+  useEffect(() => {
+    setIsMounted(true);
+    if (typeof window !== 'undefined') {
+      const savedState = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (savedState) {
+        try {
+          const parsedState: AlarmState = JSON.parse(savedState);
+          setIsEnabled(parsedState.isEnabled);
+          setTimeoutMinutes(parsedState.timeoutMinutes);
+        } catch (e) {
+          console.error('Failed to parse alarm state', e);
+        }
+      }
+      // Initialize Audio object on client
+      audioRef.current = new Audio('/sounds/alarm.wav');
+      audioRef.current.loop = true;
+    }
+  }, []);
+
+  // Persist state to local storage
+  useEffect(() => {
+    if (!isMounted) return;
+    const stateToSave: AlarmState = { isEnabled, timeoutMinutes };
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateToSave));
+  }, [isEnabled, timeoutMinutes, isMounted]);
+
+  const stopAlarm = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setIsAlarmPlaying(false);
+  }, []);
+
+  // Main logic for handling inactivity
+  useEffect(() => {
+    const startInactivityTimer = () => {
+      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = setTimeout(() => {
+        setIsAlarmPlaying(true);
+        audioRef.current?.play().catch(console.error);
+        toast({
+          title: "⏰ Are you still there?",
+          description: "Your focus session is waiting for you!",
+          variant: "destructive",
+          duration: 10000,
+        });
+      }, timeoutMinutes * 60 * 1000);
+    };
+
+    const clearInactivityTimer = () => {
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+    };
+
+    if (!isMounted || !isEnabled) {
+      clearInactivityTimer();
+      stopAlarm();
+      return;
+    }
+
+    if (isStudyActive) {
+      // If user becomes active, stop any alarms and clear timers.
+      clearInactivityTimer();
+      if(isAlarmPlaying) {
+        stopAlarm();
+        toast({ title: "👍 Welcome back!", description: "Great to see you focusing again." });
+      }
+    } else {
+      // If user is not active, start the inactivity countdown.
+      startInactivityTimer();
+    }
+    
+    return () => clearInactivityTimer();
+
+  }, [isStudyActive, isEnabled, timeoutMinutes, isMounted, stopAlarm, toast, isAlarmPlaying]);
+
+
+  const handleDismissAlarm = () => {
+    stopAlarm();
+  };
+  
+  if (!isMounted) {
+      return null; // Or a skeleton loader
+  }
+
+  return (
+    <>
+      <Card className={cn(
+          "shadow-xl border-l-4 transition-all duration-300 bg-card hover:shadow-2xl rounded-xl card-interactive-hover",
+          isEnabled ? "border-yellow-500" : "border-muted-foreground/30 opacity-70"
+      )}>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between text-card-foreground font-semibold text-xl">
+            <span className="flex items-center gap-2">
+              {isEnabled ? <Bell className="h-7 w-7 text-yellow-500" /> : <BellOff className="h-7 w-7 text-muted-foreground" />}
+              Distraction Alarm
+            </span>
+             <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/30 hover:text-foreground">
+                    <Settings className="h-5 w-5"/>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-4">
+                 <div className="grid gap-4">
+                    <div className="space-y-2">
+                        <h4 className="font-medium leading-none">Alarm Settings</h4>
+                        <p className="text-sm text-muted-foreground">
+                           Get a reminder when you're inactive.
+                        </p>
+                    </div>
+                    <div className="grid gap-2">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="alarm-enabled">Enable Alarm</Label>
+                             <Switch
+                                id="alarm-enabled"
+                                checked={isEnabled}
+                                onCheckedChange={setIsEnabled}
+                              />
+                        </div>
+                         <div className="grid gap-2">
+                            <Label htmlFor="alarm-timeout">Inactivity Timeout (mins)</Label>
+                            <Input
+                                id="alarm-timeout"
+                                type="number"
+                                value={timeoutMinutes}
+                                onChange={(e) => setTimeoutMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                min="1"
+                                className="h-9"
+                                disabled={!isEnabled}
+                            />
+                        </div>
+                    </div>
+                 </div>
+              </PopoverContent>
+            </Popover>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-center">
+            <p className="text-sm text-muted-foreground">
+                {isEnabled 
+                    ? `An alarm will sound after ${timeoutMinutes} minute${timeoutMinutes > 1 ? 's' : ''} of inactivity.`
+                    : "The distraction alarm is currently disabled."
+                }
+            </p>
+        </CardContent>
+      </Card>
+      
+      <AlertDialog open={isAlarmPlaying}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex flex-col items-center gap-4 text-2xl">
+                    <div className="h-16 w-16 bg-destructive/10 rounded-full flex items-center justify-center">
+                        <Bell className="h-10 w-10 text-destructive animate-pulse" />
+                    </div>
+                    Time to Get Back to Work!
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-center pt-2">
+                   You've been idle for a while. Dismiss this alarm to get back to your focus session.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogAction onClick={handleDismissAlarm} className="w-full">
+                    <VolumeX className="mr-2 h-5 w-5" /> I'm Back!
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+    
