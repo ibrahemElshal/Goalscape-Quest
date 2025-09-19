@@ -1,4 +1,5 @@
 
+
 // src/app/page.tsx
 'use client';
 
@@ -15,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw, BrainCircuit } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -44,6 +45,8 @@ import type { StoreItem, Purchase } from '@/types/store';
 import { RewardsStore } from '@/components/rewards-store';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { DistractionAlarm } from '@/components/distraction-alarm';
+import type { DopamineSource, DopamineLog } from '@/types/dopamine';
+import { DopamineTracker } from '@/components/dopamine-tracker';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -66,6 +69,8 @@ const LOCAL_STORAGE_HOURLY_RATE = 'goalscapeHourlyRate';
 const LOCAL_STORAGE_SKILLS = 'goalscapeSkills';
 const LOCAL_STORAGE_STORE_ITEMS = 'goalscapeStoreItems';
 const LOCAL_STORAGE_PURCHASE_HISTORY = 'goalscapePurchaseHistory';
+const LOCAL_STORAGE_DOPAMINE_SOURCES = 'goalscapeDopamineSources';
+const LOCAL_STORAGE_DOPAMINE_LOGS = 'goalscapeDopamineLogs';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -175,6 +180,10 @@ export default function Home() {
   const [purchaseHistory, setPurchaseHistory] = useState<Purchase[]>([]);
   const [showResetPointsDialog, setShowResetPointsDialog] = useState(false);
 
+  // Dopamine Tracker State
+  const [dopamineSources, setDopamineSources] = useState<DopamineSource[]>([]);
+  const [dopamineLogs, setDopamineLogs] = useState<DopamineLog[]>([]);
+
   const points = Math.floor(totalStudyTimeMs / 60000);
 
 
@@ -254,6 +263,17 @@ export default function Home() {
     if (storedPurchaseHistory) {
         try { setPurchaseHistory(JSON.parse(storedPurchaseHistory)); }
         catch (e) { console.error("Error parsing purchase history:", e); }
+    }
+
+    const storedDopamineSources = localStorage.getItem(LOCAL_STORAGE_DOPAMINE_SOURCES);
+    if (storedDopamineSources) {
+        try { setDopamineSources(JSON.parse(storedDopamineSources)); }
+        catch (e) { console.error("Error parsing dopamine sources:", e); }
+    }
+    const storedDopamineLogs = localStorage.getItem(LOCAL_STORAGE_DOPAMINE_LOGS);
+    if (storedDopamineLogs) {
+        try { setDopamineLogs(JSON.parse(storedDopamineLogs)); }
+        catch (e) { console.error("Error parsing dopamine logs:", e); }
     }
 
 
@@ -373,6 +393,8 @@ export default function Home() {
       localStorage.removeItem(LOCAL_STORAGE_BACKED_UP_HOURLY_STUDY_DATE);
     }
   }, [backedUpStudyMinutesPerHour, lastBackupDate, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_SOURCES, JSON.stringify(dopamineSources)); } catch (error) { console.error("Error saving dopamine sources:", error); } }, [dopamineSources, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_LOGS, JSON.stringify(dopamineLogs)); } catch (error) { console.error("Error saving dopamine logs:", error); } }, [dopamineLogs, isMounted]);
 
   // Effect for dynamic background brightness based on productivity
   useEffect(() => {
@@ -659,6 +681,45 @@ export default function Home() {
       setShowResetPointsDialog(false);
   }
 
+  // Dopamine Tracker Functions
+  const saveDopamineSource = (sourceData: Omit<DopamineSource, 'id'>, id?: string) => {
+    if (id) {
+        setDopamineSources(prev => prev.map(s => s.id === id ? { ...s, ...sourceData} : s));
+        toast({ title: "✅ Source Updated", description: `"${sourceData.name}" has been updated.`});
+    } else {
+        const newSource = { id: Date.now().toString(), ...sourceData };
+        setDopamineSources(prev => [...prev, newSource]);
+        toast({ title: "✨ Source Added", description: `"${sourceData.name}" is now being tracked.`});
+    }
+  };
+
+  const deleteDopamineSource = (id: string) => {
+      const sourceToDelete = dopamineSources.find(s => s.id === id);
+      if (sourceToDelete) {
+        setDopamineSources(prev => prev.filter(s => s.id !== id));
+        // Optional: also remove logs associated with this source
+        setDopamineLogs(prev => prev.filter(log => log.sourceId !== id));
+        toast({ title: "🗑️ Source Removed", description: `"${sourceToDelete.name}" has been removed.`, variant: 'destructive'});
+      }
+  };
+
+  const logDopamineHit = (sourceId: string, note?: string) => {
+      const newLog: DopamineLog = {
+          id: Date.now().toString(),
+          sourceId,
+          timestamp: Date.now(),
+          note: note,
+      };
+      setDopamineLogs(prev => [newLog, ...prev]);
+      const source = dopamineSources.find(s => s.id === sourceId);
+      toast({ title: `Hit logged for ${source?.name || 'source'}`});
+  };
+  
+  const resetDopamineData = () => {
+    setDopamineLogs([]);
+    toast({ title: "Dopamine logs have been reset." });
+  }
+
 
   const resetAllDailyData = () => {
     const today = new Date().toDateString();
@@ -940,9 +1001,10 @@ export default function Home() {
 
 
       <Tabs defaultValue="dashboard" className="w-full">
-        <TabsList className="grid w-full grid-cols-5 mb-6">
+        <TabsList className="grid w-full grid-cols-6 mb-6">
           <TabsTrigger value="dashboard"><LayoutGrid className="h-4 w-4 mr-2" />Dashboard & Quests</TabsTrigger>
           <TabsTrigger value="focus"><TimerIcon className="h-4 w-4 mr-2" />Focus Tools</TabsTrigger>
+          <TabsTrigger value="dopamine"><BrainCircuit className="h-4 w-4 mr-2" />Dopamine</TabsTrigger>
           <TabsTrigger value="skills"><GitBranch className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
           <TabsTrigger value="store"><Store className="h-4 w-4 mr-2" />Rewards Store</TabsTrigger>
           <TabsTrigger value="analytics"><BarChart3 className="h-4 w-4 mr-2" />Analytics & Planning</TabsTrigger>
@@ -1016,6 +1078,17 @@ export default function Home() {
                     <DistractionAlarm isStudyActive={isStudyActive} />
                 </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="dopamine">
+            <DopamineTracker 
+                sources={dopamineSources}
+                logs={dopamineLogs}
+                onSaveSource={saveDopamineSource}
+                onDeleteSource={deleteDopamineSource}
+                onLogHit={logDopamineHit}
+                onResetData={resetDopamineData}
+            />
         </TabsContent>
         
         <TabsContent value="skills">
