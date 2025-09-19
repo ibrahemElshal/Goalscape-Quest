@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw, BrainCircuit } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw, BrainCircuit, Bed } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -47,6 +47,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DistractionAlarm } from '@/components/distraction-alarm';
 import type { DopamineSource, DopamineLog } from '@/types/dopamine';
 import { DopamineTracker } from '@/components/dopamine-tracker';
+import type { SleepProudItem } from '@/types/sleep-proud';
+import { SleepProudList } from '@/components/sleep-proud-list';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -71,6 +73,7 @@ const LOCAL_STORAGE_STORE_ITEMS = 'goalscapeStoreItems';
 const LOCAL_STORAGE_PURCHASE_HISTORY = 'goalscapePurchaseHistory';
 const LOCAL_STORAGE_DOPAMINE_SOURCES = 'goalscapeDopamineSources';
 const LOCAL_STORAGE_DOPAMINE_LOGS = 'goalscapeDopamineLogs';
+const LOCAL_STORAGE_SLEEP_PROUD_ITEMS = 'goalscapeSleepProudItems';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -184,6 +187,10 @@ export default function Home() {
   const [dopamineSources, setDopamineSources] = useState<DopamineSource[]>([]);
   const [dopamineLogs, setDopamineLogs] = useState<DopamineLog[]>([]);
 
+  // Sleep Proud List State
+  const [sleepProudItems, setSleepProudItems] = useState<SleepProudItem[]>([]);
+
+
   const points = Math.floor(totalStudyTimeMs / 60000);
 
 
@@ -276,11 +283,19 @@ export default function Home() {
         catch (e) { console.error("Error parsing dopamine logs:", e); }
     }
 
+    const storedSleepProudItems = localStorage.getItem(LOCAL_STORAGE_SLEEP_PROUD_ITEMS);
+    if (storedSleepProudItems) {
+        try { setSleepProudItems(JSON.parse(storedSleepProudItems)); }
+        catch (e) { console.error("Error parsing sleep proud items:", e); }
+    }
+
 
     const storedLastVisit = localStorage.getItem(LOCAL_STORAGE_LAST_VISIT);
     if (storedLastVisit && storedLastVisit !== today) { 
         setShowResetDialog(true); 
         setAchievedStudyTimeTodayMs(0); localStorage.setItem(LOCAL_STORAGE_ACHIEVED_STUDY_TIME_TODAY, '0'); 
+        // Reset sleep proud items for the new day
+        setSleepProudItems(prev => prev.map(item => ({...item, completed: false})));
     } else if (!storedLastVisit) { 
         localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); 
     }
@@ -395,6 +410,7 @@ export default function Home() {
   }, [backedUpStudyMinutesPerHour, lastBackupDate, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_SOURCES, JSON.stringify(dopamineSources)); } catch (error) { console.error("Error saving dopamine sources:", error); } }, [dopamineSources, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_LOGS, JSON.stringify(dopamineLogs)); } catch (error) { console.error("Error saving dopamine logs:", error); } }, [dopamineLogs, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_SLEEP_PROUD_ITEMS, JSON.stringify(sleepProudItems)); } catch (error) { console.error("Error saving sleep proud items:", error); } }, [sleepProudItems, isMounted]);
 
   // Effect for dynamic background brightness based on productivity
   useEffect(() => {
@@ -720,6 +736,21 @@ export default function Home() {
     toast({ title: "Dopamine logs have been reset." });
   }
 
+  // Sleep Proud List Functions
+  const addSleepProudItem = (text: string) => {
+    if (!text.trim()) return;
+    const newItem: SleepProudItem = { id: Date.now().toString(), text, completed: false };
+    setSleepProudItems(prev => [...prev, newItem]);
+  };
+  
+  const toggleSleepProudItem = (id: string) => {
+    setSleepProudItems(prev => prev.map(item => item.id === id ? { ...item, completed: !item.completed } : item));
+  };
+  
+  const deleteSleepProudItem = (id: string) => {
+    setSleepProudItems(prev => prev.filter(item => item.id !== id));
+  };
+
 
   const resetAllDailyData = () => {
     const today = new Date().toDateString();
@@ -738,7 +769,10 @@ export default function Home() {
     localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATA, JSON.stringify(new Array(24).fill(0)));
     localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
     setLastHourlyDataResetDate(today); 
-    localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); 
+    localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today);
+    
+    // Also reset the sleep proud list for the new day
+    setSleepProudItems(prev => prev.map(item => ({...item, completed: false})));
   };
 
   const handleReviewGoals = () => {
@@ -753,7 +787,11 @@ export default function Home() {
    const handleKeepGoals = () => { 
     setShowResetDialog(false); 
     const today = new Date().toDateString();
-    if (typeof window !== 'undefined') { localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); }
+    if (typeof window !== 'undefined') { 
+        localStorage.setItem(LOCAL_STORAGE_LAST_VISIT, today); 
+        // Also reset sleep proud items if they choose to keep goals but it's a new day
+        setSleepProudItems(prev => prev.map(item => ({...item, completed: false})));
+    }
     const storedHourlyDate = localStorage.getItem(LOCAL_STORAGE_HOURLY_STUDY_DATE);
     if (storedHourlyDate !== today) {
         localStorage.setItem(LOCAL_STORAGE_HOURLY_STUDY_DATE, today);
@@ -1021,7 +1059,7 @@ export default function Home() {
               </div>
           </div>
           
-          <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          <div className="flex-grow mt-6 md:mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
             <Card className="shadow-xl border-l-4 border-primary transition-all duration-300 bg-card hover:shadow-2xl transform hover:-translate-y-1.5 rounded-xl card-interactive-hover">
               <CardHeader><CardTitle className="flex items-center gap-2 text-card-foreground font-semibold text-xl"><Circle className="h-6 w-6 text-primary animate-pulse-glow" /> Active Quests (Today)</CardTitle></CardHeader>
               <CardContent className="pt-2">
@@ -1036,6 +1074,12 @@ export default function Home() {
                 {completedGoals.length === 0 && ( <p className="text-muted-foreground italic text-center py-6 text-lg">No quests conquered yet today.</p> )}
               </CardContent>
             </Card>
+            <SleepProudList
+                items={sleepProudItems}
+                onAddItem={addSleepProudItem}
+                onToggleItem={toggleSleepProudItem}
+                onDeleteItem={deleteSleepProudItem}
+            />
           </div>
         </TabsContent>
 
