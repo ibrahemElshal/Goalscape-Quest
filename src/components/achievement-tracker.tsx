@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Trophy, Clock, BookOpen, Star } from 'lucide-react';
 import { formatMilliseconds } from '@/lib/utils';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface AchievementTrackerProps {
     currentSessionTitle: TitleDefinition | null;
@@ -22,6 +23,13 @@ export function AchievementTracker({
     earnedBadges,
     totalStudyTimeMs,
 }: AchievementTrackerProps) {
+    const { toast } = useToast();
+
+    // This is a simplified example. In a real app, you might want to avoid
+    // calling toast directly within the render method like this, but for
+    // demonstrating the concept based on props change, it's illustrative.
+    // A better approach would be to call this from the parent component
+    // when the session completes. We will add this logic to the parent.
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 my-6 md:my-8">

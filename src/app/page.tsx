@@ -886,7 +886,23 @@ export default function Home() {
         }
         const badgeId = `${sourceType}-session-${sessionTitle.title}-${Date.now()}`;
         const newBadge: EarnedBadge = { id: badgeId, title: sessionTitle.title, icon: sessionTitle.icon, type: 'session', timestamp: Date.now(), sessionDurationMs: sessionDurationMs };
-        toast({ title: `🏆 Session Title Unlocked!`, description: (<span className="flex items-center gap-1">{sessionTitle.icon} {sessionTitle.title} ({formatMilliseconds(sessionDurationMs, true)})</span>), variant: "default" });
+        
+        toast({
+            duration: 10000, // Make it last longer
+            title: '🏆 Achievement Unlocked! 🏆',
+            description: (
+            <div className="mt-2 w-full text-center p-4 rounded-lg bg-background border-2 border-accent/50 shadow-lg">
+                <p className="text-sm text-muted-foreground">You have earned the title of</p>
+                <p className="text-2xl font-bold text-accent game-text-glow-accent my-2 flex items-center justify-center gap-2">
+                    {sessionTitle.icon} {sessionTitle.title}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                    For a continuous focus session of <span className="font-semibold text-foreground">{formatMilliseconds(sessionDurationMs, true)}</span> on {new Date().toLocaleDateString()}.
+                </p>
+            </div>
+            ),
+        });
+
         return [newBadge, ...prevBadges];
       });
     }
