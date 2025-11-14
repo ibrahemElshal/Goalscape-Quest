@@ -16,10 +16,11 @@ export const useSound = (soundUrl: string, volume: number = 0.5) => {
         if (typeof window !== 'undefined') {
             const audioInstance = new Audio(soundUrl);
             audioInstance.volume = volume;
-            setAudio(audioInstance);
     
             // Preload the audio file to reduce delay on the first play
             audioInstance.preload = 'auto';
+
+            setAudio(audioInstance);
     
             return () => {
                 // Cleanup function to pause the audio and release resources
@@ -27,7 +28,6 @@ export const useSound = (soundUrl: string, volume: number = 0.5) => {
                 if (audioInstance) {
                     audioInstance.pause();
                 }
-                setAudio(null);
             };
         }
     }, [soundUrl, volume]);
@@ -47,4 +47,3 @@ export const useSound = (soundUrl: string, volume: number = 0.5) => {
 
     return playSound;
 };
-
