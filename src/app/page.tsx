@@ -1,5 +1,6 @@
 
 
+
 // src/app/page.tsx
 'use client';
 
@@ -16,7 +17,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw, BrainCircuit, Bed } from 'lucide-react';
+import { Moon, Sun, CheckCircle, Circle, TimerIcon, Star, Award, Trophy, HelpCircle, Target, RefreshCcw, Activity, BarChart3, Undo2, Flame, Heart, BookHeart, Gauge, DollarSign, Rocket, TrendingUp, ListTodo, LayoutGrid, Zap as SkillIcon, GitBranch, PlusCircle, Store, Gem, RotateCcw, BrainCircuit, Bed, FolderKanban } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { DailyResetDialog } from '@/components/daily-reset-dialog';
 import type { Goal, Subtask, GoalPriority } from '@/types/goal';
@@ -49,6 +50,8 @@ import type { DopamineSource, DopamineLog } from '@/types/dopamine';
 import { DopamineTracker } from '@/components/dopamine-tracker';
 import type { SleepProudItem } from '@/types/sleep-proud';
 import { SleepProudList } from '@/components/sleep-proud-list';
+import { LongTaskManager } from '@/components/long-task-manager';
+import type { LongTask } from '@/types/long-task';
 
 
 const LOCAL_STORAGE_GOALS = 'goals';
@@ -74,6 +77,7 @@ const LOCAL_STORAGE_PURCHASE_HISTORY = 'goalscapePurchaseHistory';
 const LOCAL_STORAGE_DOPAMINE_SOURCES = 'goalscapeDopamineSources';
 const LOCAL_STORAGE_DOPAMINE_LOGS = 'goalscapeDopamineLogs';
 const LOCAL_STORAGE_SLEEP_PROUD_ITEMS = 'goalscapeSleepProudItems';
+const LOCAL_STORAGE_LONG_TASKS = 'goalscapeLongTasks';
 
 
 const DEFAULT_DAILY_GOAL_STUDY_TIME = 60;
@@ -189,6 +193,9 @@ export default function Home() {
 
   // Sleep Proud List State
   const [sleepProudItems, setSleepProudItems] = useState<SleepProudItem[]>([]);
+  
+  // Long Task Manager State
+  const [longTasks, setLongTasks] = useState<LongTask[]>([]);
 
 
   const points = Math.floor(totalStudyTimeMs / 60000);
@@ -287,6 +294,12 @@ export default function Home() {
     if (storedSleepProudItems) {
         try { setSleepProudItems(JSON.parse(storedSleepProudItems)); }
         catch (e) { console.error("Error parsing sleep proud items:", e); }
+    }
+    
+    const storedLongTasks = localStorage.getItem(LOCAL_STORAGE_LONG_TASKS);
+    if (storedLongTasks) {
+        try { setLongTasks(JSON.parse(storedLongTasks)); }
+        catch (e) { console.error("Error parsing long tasks:", e); }
     }
 
 
@@ -411,6 +424,7 @@ export default function Home() {
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_SOURCES, JSON.stringify(dopamineSources)); } catch (error) { console.error("Error saving dopamine sources:", error); } }, [dopamineSources, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_DOPAMINE_LOGS, JSON.stringify(dopamineLogs)); } catch (error) { console.error("Error saving dopamine logs:", error); } }, [dopamineLogs, isMounted]);
   useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_SLEEP_PROUD_ITEMS, JSON.stringify(sleepProudItems)); } catch (error) { console.error("Error saving sleep proud items:", error); } }, [sleepProudItems, isMounted]);
+  useEffect(() => { if (!isMounted || typeof window === 'undefined') return; try { localStorage.setItem(LOCAL_STORAGE_LONG_TASKS, JSON.stringify(longTasks)); } catch (error) { console.error("Error saving long tasks:", error); } }, [longTasks, isMounted]);
 
   // Effect for dynamic background brightness based on productivity
   useEffect(() => {
@@ -1055,8 +1069,9 @@ export default function Home() {
 
 
       <Tabs defaultValue="dashboard" className="w-full">
-        <TabsList className="grid w-full grid-cols-6 mb-6">
+        <TabsList className="grid w-full grid-cols-7 mb-6">
           <TabsTrigger value="dashboard"><LayoutGrid className="h-4 w-4 mr-2" />Dashboard & Quests</TabsTrigger>
+          <TabsTrigger value="long-tasks"><FolderKanban className="h-4 w-4 mr-2" />Long Tasks</TabsTrigger>
           <TabsTrigger value="focus"><TimerIcon className="h-4 w-4 mr-2" />Focus Tools</TabsTrigger>
           <TabsTrigger value="dopamine"><BrainCircuit className="h-4 w-4 mr-2" />Dopamine</TabsTrigger>
           <TabsTrigger value="skills"><GitBranch className="h-4 w-4 mr-2" />Skill Tree</TabsTrigger>
@@ -1097,6 +1112,10 @@ export default function Home() {
                 onDeleteItem={deleteSleepProudItem}
             />
           </div>
+        </TabsContent>
+        
+        <TabsContent value="long-tasks">
+            <LongTaskManager tasks={longTasks} setTasks={setLongTasks} />
         </TabsContent>
 
         <TabsContent value="focus">
@@ -1265,4 +1284,3 @@ export default function Home() {
 }
 
     
-
