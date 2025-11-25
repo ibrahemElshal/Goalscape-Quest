@@ -9,10 +9,21 @@ import { useCallback } from 'react';
  * @returns A function that, when called, will play the sound.
  */
 export const useSound = (soundUrl: string, volume: number = 0.5) => {
-    // This is now a no-op function to prevent any audio-related issues.
+    
     const playSound = useCallback(() => {
-        // Do nothing.
-    }, []);
+        try {
+            const audio = new Audio(soundUrl);
+            audio.volume = volume;
+            audio.play().catch(error => {
+                // Autoplay was prevented. This is common in browsers.
+                // You can log this for debugging if needed, but it's not a critical error.
+                // console.warn(`Sound play interrupted: ${error}`);
+            });
+        } catch (error) {
+            console.error(`Failed to play sound: ${soundUrl}`, error);
+        }
+
+    }, [soundUrl, volume]);
 
     return playSound;
 };
