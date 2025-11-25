@@ -50,7 +50,7 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
         }
       }
       // Initialize Audio object on client
-      audioRef.current = new Audio('/sounds/alarm.wav');
+      audioRef.current = new Audio('/sounds/breakThePattern.mp3');
       audioRef.current.loop = true;
     }
   }, []);
