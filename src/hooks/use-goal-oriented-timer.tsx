@@ -1,4 +1,3 @@
-
 // src/hooks/use-goal-oriented-timer.tsx
 'use client';
 
@@ -60,11 +59,12 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
             const now = Date.now();
             
             // If the app was closed while the timer was running, catch up the time.
-            if (parsedState.lastTickTime) {
+            if (parsedState.lastTickTime && (parsedState.status === 'running' || parsedState.status === 'paused')) {
                 const elapsedMs = now - parsedState.lastTickTime;
                 if (elapsedMs > 0) {
                     if (parsedState.status === 'running') {
                         parsedState.studiedMs += elapsedMs;
+                        onStudyTick?.(elapsedMs);
                     } else if (parsedState.status === 'paused') {
                         parsedState.freeTimeUsedMs += elapsedMs;
                     }
@@ -85,6 +85,7 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
           }
         }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist state to local storage
@@ -153,12 +154,13 @@ export function useGoalOrientedTimer({ onStudyTick }: UseGoalOrientedTimerProps)
 
   // Effect to manage intervals
   useEffect(() => {
-    if (!isMounted) return;
+    if (!isMounted || (state.status !== 'running' && state.status !== 'paused')) {
+        if(timerRef.current) clearInterval(timerRef.current);
+        return;
+    };
+   
     if (timerRef.current) clearInterval(timerRef.current);
-
-    if (state.status === 'running' || state.status === 'paused') {
-      timerRef.current = setInterval(tick, 1000);
-    }
+    timerRef.current = setInterval(tick, 1000);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
