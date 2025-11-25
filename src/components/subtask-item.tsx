@@ -73,7 +73,7 @@ export function SubtaskItem({
   }, [isEditing]);
 
   return (
-    <li className="flex flex-col space-y-1 py-1.5 group ml-1 hover:bg-card/50 rounded-md transition-colors duration-150 pr-1">
+    <li className="flex flex-col space-y-1 py-1.5 group ml-1 hover:bg-card/50 rounded-md transition-colors duration-150 pr-1 animate-fade-in-up">
       <div className="flex items-center space-x-2.5">
        <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center">
             {isEditing ? (

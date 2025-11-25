@@ -143,7 +143,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
       className={cn(
         "flex flex-col p-3.5 bg-card rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 group space-y-2.5 border-l-[5px]",
         listType === 'today' ? (isGoalEffectivelyComplete ? 'border-success' : 'border-primary') : 'border-success',
-        "animate-fade-in transform hover:-translate-y-0.5",
+        "animate-fade-in-up",
         className
       )}
     >
@@ -209,7 +209,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
       </div>
 
        {(hasSubtasks || (!hasSubtasks && listType === 'today')) && (
-         <div className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] pr-1 mt-1.5">
+         <div className="pl-[calc(1.75rem+0.625rem)] pr-1 mt-1.5">
              <Progress
                  value={subtaskProgress}
                  className="h-2.5 w-full bg-muted/70 rounded-full border border-border/50 shadow-inner overflow-hidden"
@@ -220,7 +220,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
        )}
 
        {showAddSubtask && (
-        <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.75rem + 1.25rem + 0.375rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast">
+        <form onSubmit={handleAddSubtaskSubmit} className="pl-[calc(1.75rem+0.625rem)] flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 mt-2.5 animate-fade-in-fast">
           <Input
             ref={subtaskInputRef} type="text" placeholder="New objective..." value={newSubtaskText} onChange={(e) => setNewSubtaskText(e.target.value)} onKeyDown={handleSubtaskKeyDown}
             className="flex-grow h-8 text-sm bg-input/60 rounded-lg px-2.5 border-border/60 shadow-inner" aria-label="New objective input"
@@ -238,7 +238,7 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
       )}
 
       {hasSubtasks && showSubtasks && (
-        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/60 ml-[calc(1.25rem + 0.375rem + 0.5rem)] pt-1 pb-1">
+        <div className="pl-8 mt-2 animate-fade-in-fast border-l-2 border-dashed border-border/60 ml-[calc(0.875rem+0.5rem)] pt-1 pb-1">
           <SubtaskList
             goalId={goal.id} subtasks={goal.subtasks || []}
             onToggleSubtask={onToggleSubtask} onDeleteSubtask={onDeleteSubtask} onEditSubtask={onEditSubtask}
@@ -246,14 +246,8 @@ export const GoalItem = forwardRef<HTMLLIElement, GoalItemProps>(({
           />
         </div>
       )}
-
-      <style jsx>{`
-        @keyframes fade-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
-        @keyframes fade-in-fast { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-        .animate-fade-in { animation: fade-in 0.35s ease-out forwards; }
-        .animate-fade-in-fast { animation: fade-in-fast 0.25s ease-out forwards; }
-      `}</style>
     </li>
   );
 });
 GoalItem.displayName = 'GoalItem';
+

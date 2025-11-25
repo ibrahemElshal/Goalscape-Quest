@@ -11,7 +11,7 @@ import { GoalList } from '@/components/goal-list';
 import { AddGoalForm } from '@/components/add-goal-form';
 import { Timer } from '@/components/timer';
 import { Stopwatch } from '@/components/stopwatch';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -1243,7 +1243,7 @@ export default function Home() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleResetPoints} className={buttonVariants({ variant: "destructive" })}>
+              <AlertDialogAction onClick={handleResetPoints} className={cn("bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
                 Reset Points
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -1265,3 +1265,4 @@ export default function Home() {
 }
 
     
+

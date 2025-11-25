@@ -23,7 +23,7 @@ export function SubtaskList({
   parentCompleted
 }: SubtaskListProps) {
   return (
-    <ul className="space-y-1 mt-1 border-l border-border pl-3 ml-1">
+    <ul className="space-y-1 mt-1">
       {subtasks.map((subtask) => (
         <SubtaskItem
           key={subtask.id}
