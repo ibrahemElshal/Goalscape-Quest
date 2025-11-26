@@ -10,11 +10,13 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Bell, BellOff, Settings, VolumeX } from 'lucide-react';
+import { Bell, BellOff, Settings, VolumeX, ShieldAlert, ListRestart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const LOCAL_STORAGE_KEY = 'distractionAlarmState';
+const LOCAL_STORAGE_DISTRACTION_COUNT = 'distractionAlarmCount';
+
 
 interface DistractionAlarmProps {
   isStudyActive: boolean;
@@ -30,6 +32,8 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
   const [timeoutMinutes, setTimeoutMinutes] = useState(5);
   const [isAlarmPlaying, setIsAlarmPlaying] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [distractionCount, setDistractionCount] = useState<number>(0);
+
 
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -49,6 +53,10 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
           console.error('Failed to parse alarm state', e);
         }
       }
+      const savedCount = localStorage.getItem(LOCAL_STORAGE_DISTRACTION_COUNT);
+        if (savedCount) {
+            setDistractionCount(parseInt(savedCount, 10) || 0);
+        }
       // Initialize Audio object on client
       audioRef.current = new Audio('/sounds/breakThePattern.mp3');
       audioRef.current.loop = true;
@@ -61,6 +69,13 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
     const stateToSave: AlarmState = { isEnabled, timeoutMinutes };
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateToSave));
   }, [isEnabled, timeoutMinutes, isMounted]);
+
+  // Persist distraction count to local storage
+    useEffect(() => {
+        if (isMounted) {
+            localStorage.setItem(LOCAL_STORAGE_DISTRACTION_COUNT, distractionCount.toString());
+        }
+    }, [distractionCount, isMounted]);
 
   const stopAlarm = useCallback(() => {
     if (audioRef.current) {
@@ -76,6 +91,7 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
       inactivityTimerRef.current = setTimeout(() => {
         setIsAlarmPlaying(true);
+        setDistractionCount(prev => prev + 1);
         audioRef.current?.play().catch(console.error);
         toast({
           title: "⏰ Are you still there?",
@@ -119,6 +135,14 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
   const handleDismissAlarm = () => {
     stopAlarm();
   };
+
+  const handleResetCount = useCallback(() => {
+    setDistractionCount(0);
+    toast({
+        title: "Distraction Counter Reset",
+        description: "Your count has been reset to zero.",
+    });
+  }, [toast]);
   
   if (!isMounted) {
       return (
@@ -140,45 +164,66 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
               {isEnabled ? <Bell className="h-7 w-7 text-yellow-500 group-hover:animate-shake" /> : <BellOff className="h-7 w-7 text-muted-foreground group-hover:animate-shake" />}
               Distraction Alarm
             </button>
-             <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/30 hover:text-foreground">
-                    <Settings className="h-5 w-5"/>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-64 p-4">
-                 <div className="grid gap-4">
-                    <div className="space-y-2">
-                        <h4 className="font-medium leading-none">Alarm Settings</h4>
-                        <p className="text-sm text-muted-foreground">
-                           Get a reminder when you're inactive.
-                        </p>
+             <div className="flex items-center gap-4">
+                 {isMounted && (
+                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground group" title="Distractions caught today">
+                        <ShieldAlert className="h-5 w-5 text-destructive" />
+                        <span className="font-bold text-lg text-foreground">{distractionCount}</span>
+                        <Button
+                            onClick={handleResetCount}
+                            variant="ghost"
+                            size="icon"
+                            className={cn(
+                                "h-6 w-6 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-opacity",
+                                distractionCount > 0 ? "opacity-50 group-hover:opacity-100" : "opacity-0"
+                            )}
+                            disabled={distractionCount === 0}
+                            aria-label="Reset distraction counter"
+                        >
+                            <ListRestart className="h-4 w-4" />
+                        </Button>
                     </div>
-                    <div className="grid gap-2">
-                        <div className="flex items-center justify-between">
-                            <Label htmlFor="alarm-enabled">Enable Alarm</Label>
-                             <Switch
-                                id="alarm-enabled"
-                                checked={isEnabled}
-                                onCheckedChange={setIsEnabled}
-                              />
+                )}
+                 <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/30 hover:text-foreground">
+                        <Settings className="h-5 w-5"/>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-64 p-4">
+                     <div className="grid gap-4">
+                        <div className="space-y-2">
+                            <h4 className="font-medium leading-none">Alarm Settings</h4>
+                            <p className="text-sm text-muted-foreground">
+                               Get a reminder when you're inactive.
+                            </p>
                         </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="alarm-timeout">Inactivity Timeout (mins)</Label>
-                            <Input
-                                id="alarm-timeout"
-                                type="number"
-                                value={timeoutMinutes}
-                                onChange={(e) => setTimeoutMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                                min="1"
-                                className="h-9"
-                                disabled={!isEnabled}
-                            />
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="alarm-enabled">Enable Alarm</Label>
+                                 <Switch
+                                    id="alarm-enabled"
+                                    checked={isEnabled}
+                                    onCheckedChange={setIsEnabled}
+                                  />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="alarm-timeout">Inactivity Timeout (mins)</Label>
+                                <Input
+                                    id="alarm-timeout"
+                                    type="number"
+                                    value={timeoutMinutes}
+                                    onChange={(e) => setTimeoutMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                    min="1"
+                                    className="h-9"
+                                    disabled={!isEnabled}
+                                />
+                            </div>
                         </div>
-                    </div>
-                 </div>
-              </PopoverContent>
-            </Popover>
+                     </div>
+                  </PopoverContent>
+                </Popover>
+             </div>
           </CardTitle>
         </CardHeader>
         <CardContent className="text-center">
@@ -224,3 +269,5 @@ export function DistractionAlarm({ isStudyActive }: DistractionAlarmProps) {
     </>
   );
 }
+
+    
