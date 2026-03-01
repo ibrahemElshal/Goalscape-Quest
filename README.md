@@ -76,6 +76,35 @@ Goalscape Quest is a gamified productivity dashboard designed to help users mana
 
 ---
 
+## 📤 Pushing to GitHub
+
+To upload your changes to GitHub, use the following commands in your terminal. We recommend using HTTPS to avoid SSH permission issues:
+
+1. **Initialize Git (if not already done):**
+   ```bash
+   git init
+   ```
+
+2. **Add the remote repository:**
+   ```bash
+   git remote add origin https://github.com/ibrahemElshal/Goalscape-Quest.git
+   ```
+
+3. **Stage and commit your changes:**
+   ```bash
+   git add .
+   git commit -m "Initialize project with gamified features and Docker support"
+   ```
+
+4. **Push to the main branch:**
+   ```bash
+   git push -u origin main
+   ```
+
+*Note: When prompted for a password, use a **GitHub Personal Access Token (PAT)** instead of your account password.*
+
+---
+
 ## 🏗️ Tech Stack
 - **Framework**: Next.js 15 (App Router)
 - **Language**: TypeScript
@@ -83,7 +112,6 @@ Goalscape Quest is a gamified productivity dashboard designed to help users mana
 - **UI Components**: Radix UI / ShadCN
 - **AI**: Genkit with Google Gemini
 - **Icons**: Lucide React
-- **Animations**: Framer Motion / CSS Keyframes
 - **Storage**: LocalStorage (Privacy-first, client-side only)
 
 ## 📄 License
